@@ -275,8 +275,7 @@ class HandoffRemoteAsExporter(HandoffTestCase):
             # Send `op:listen` to get notified for the handoff vow resolution
             listen_on_vow_msg = captp_types.OpListen(
                 initial_response.args[1].to_desc_export(),
-                self.r2e_session.next_import_object,
-                True
+                self.r2e_session.next_import_object
             )
             self.r2e_session.send_message(listen_on_vow_msg)
             second_response = self.r2e_session.expect_promise_resolution(listen_on_vow_msg.exported_resolve_me_desc)

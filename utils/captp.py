@@ -234,8 +234,7 @@ class CapTPSession:
                 # from the promise provided to us.
                 listen_op = captp_types.OpListen(
                     message.args[1].as_export,
-                    self.next_import_object,
-                    wants_partial=True
+                    self.next_import_object
                 )
                 self.send_message(listen_op)
                 resolve_me_desc = listen_op.exported_resolve_me_desc

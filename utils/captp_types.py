@@ -413,10 +413,9 @@ class OpStartSession(CapTPType):
 class OpListen(CapTPType):
     """ <op:listen to-desc listen-desc> """
 
-    def __init__(self, to: DescExport, resolve_me_desc: DescImport, wants_partial: bool):
+    def __init__(self, to: DescExport, resolve_me_desc: DescImport):
         self.to = to
         self.resolve_me_desc = resolve_me_desc
-        self.want_partial = wants_partial
 
     @property
     def exported_resolve_me_desc(self) -> DescExport:
@@ -426,16 +425,15 @@ class OpListen(CapTPType):
     @classmethod
     def from_syrup_record(cls, record: syrup.Record):
         assert record.label == syrup.Symbol("op:listen")
-        assert len(record.args) == 3
+        assert len(record.args) == 2
         to = decode_captp_message(record.args[0])
         resolve_me_desc = decode_captp_message(record.args[1])
-        wants_partial = record.args[2]
-        return cls(to, resolve_me_desc, wants_partial)
+        return cls(to, resolve_me_desc)
 
     def to_syrup_record(self) -> syrup.Record:
         return syrup.Record(
             syrup.Symbol("op:listen"),
-            [self.to.to_syrup_record(), self.resolve_me_desc.to_syrup_record(), self.want_partial]
+            [self.to.to_syrup_record(), self.resolve_me_desc.to_syrup_record()]
         )
 
 

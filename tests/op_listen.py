@@ -58,7 +58,6 @@ class OpListenTest(CapTPTestCase):
         listen_op = OpListen(
             to=vow.to_desc_export(),
             resolve_me_desc=self.remote.next_import_object,
-            wants_partial=False,
         )
         self.remote.send_message(listen_op)
 
@@ -86,7 +85,6 @@ class OpListenTest(CapTPTestCase):
         listen_op = OpListen(
             to=vow.to_desc_export(),
             resolve_me_desc=self.remote.next_import_object,
-            wants_partial=False,
         )
         self.remote.send_message(listen_op)
 
@@ -122,7 +120,6 @@ class OpListenTest(CapTPTestCase):
         listen_op = OpListen(
             to=vow.to_desc_export(),
             resolve_me_desc=self.remote.next_import_object,
-            wants_partial=False,
         )
         self.remote.send_message(listen_op)
 
