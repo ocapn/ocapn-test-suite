@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from enum import Enum
 from abc import ABC, abstractmethod
 from contrib import syrup
 from cryptography.exceptions import InvalidSignature
@@ -20,6 +21,10 @@ from utils.ocapn_uris import OCapNPeer
 
 from cryptography.hazmat.primitives import serialization
 
+class ListenMode(Enum):
+    SHORTENING_ONLY = 1
+    SETTLING_ONLY = 2
+    SHORTENING_OR_SETTLING = 3
 
 class CapTPPublicKey:
     """ Public key used within CapTP
@@ -351,11 +356,15 @@ class OpStartSession(CapTPType):
 
 
 class OpListen(CapTPType):
-    """ <op:listen to-desc listen-desc> """
+    """ <op:listen to-desc listen-desc listen-mode> """
 
-    def __init__(self, to: DescExport, resolve_me_desc: DescImport):
+    def __init__(self,
+                 to: DescExport,
+                 resolve_me_desc: DescImport,
+                 listen_mode: ListenMode):
         self.to = to
         self.resolve_me_desc = resolve_me_desc
+        self.listen_mode = listen_mode
 
     @property
     def exported_resolve_me_desc(self) -> DescExport:
@@ -365,15 +374,20 @@ class OpListen(CapTPType):
     @classmethod
     def from_syrup_record(cls, record: syrup.Record):
         assert record.label == syrup.Symbol("op:listen")
-        assert len(record.args) == 2
+        assert len(record.args) == 3
         to = decode_captp_message(record.args[0])
         resolve_me_desc = decode_captp_message(record.args[1])
-        return cls(to, resolve_me_desc)
+        listen_mode = ListenMode(record.args[2])
+        return cls(to, resolve_me_desc, listen_mode)
 
     def to_syrup_record(self) -> syrup.Record:
         return syrup.Record(
             syrup.Symbol("op:listen"),
-            [self.to.to_syrup_record(), self.resolve_me_desc.to_syrup_record()]
+            [
+                self.to.to_syrup_record(),
+                self.resolve_me_desc.to_syrup_record(),
+                self.listen_mode.value
+            ]
         )
 
 
@@ -410,14 +424,19 @@ class OpDeliverOnly(CapTPType):
 
 
 class OpDeliver(CapTPType):
-    """ <op:deliver to args answer-position resolve-me-desc> """
+    """ <op:deliver to args answer-position resolve-me-desc listen-mode> """
 
-    def __init__(self, to: DescExport | DescAnswer, args: list,
-                 answer_position: int | None, resolve_me_desc: DescImport):
+    def __init__(self,
+                 to: DescExport | DescAnswer,
+                 args: list,
+                 answer_position: int | None,
+                 resolve_me_desc: DescImport,
+                 listen_mode: ListenMode):
         self.to = to
         self.args = args
         self.answer_position = answer_position
         self.resolve_me_desc = resolve_me_desc
+        self.listen_mode = listen_mode
 
     @property
     def vow(self) -> DescAnswer | None:
@@ -434,13 +453,14 @@ class OpDeliver(CapTPType):
     @classmethod
     def from_syrup_record(cls, record: syrup.Record):
         assert record.label == syrup.Symbol("op:deliver")
-        assert len(record.args) == 4
+        assert len(record.args) == 5
         to = decode_captp_message(record.args[0])
         assert isinstance(to, DescExport) or isinstance(to, DescAnswer)
         args = [maybe_decode_captp_type(arg) for arg in record.args[1]]
         answer_position = record.args[2]
         resolve_me_desc = decode_captp_message(record.args[3])
-        return cls(to, args, answer_position, resolve_me_desc)
+        listen_mode = ListenMode(record.args[4])
+        return cls(to, args, answer_position, resolve_me_desc, listen_mode)
 
     def to_syrup_record(self) -> syrup.Record:
         encoded_args = []
@@ -456,7 +476,8 @@ class OpDeliver(CapTPType):
                 self.to.to_syrup_record(),
                 encoded_args,
                 self.answer_position,
-                self.resolve_me_desc.to_syrup_record()
+                self.resolve_me_desc.to_syrup_record(),
+                self.listen_mode.value
             ]
         )
 

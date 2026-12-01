@@ -234,7 +234,8 @@ class HandoffRemoteAsExporter(HandoffTestCase):
             self.r2e_session.bootstrap_object.to_desc_export(),
             [Symbol("withdraw-gift"), signed_handoff_receive],
             False,
-            self.r2e_session.next_import_object
+            self.r2e_session.next_import_object,
+            listen_mode=captp_types.ListenMode.SHORTENING_OR_SETTLING
         )
         self.r2e_session.send_message(withdraw_gift_msg)
 
@@ -255,7 +256,8 @@ class HandoffRemoteAsExporter(HandoffTestCase):
             self.r2e_session.bootstrap_object.to_desc_export(),
             [Symbol("withdraw-gift"), signed_handoff_receive],
             False,
-            self.r2e_session.next_import_object
+            self.r2e_session.next_import_object,
+            listen_mode=captp_types.ListenMode.SHORTENING_OR_SETTLING
         )
         self.r2e_session.send_message(withdraw_gift_msg)
 
@@ -275,7 +277,8 @@ class HandoffRemoteAsExporter(HandoffTestCase):
             # Send `op:listen` to get notified for the handoff vow resolution
             listen_on_vow_msg = captp_types.OpListen(
                 initial_response.args[1].to_desc_export(),
-                self.r2e_session.next_import_object
+                self.r2e_session.next_import_object,
+                listen_mode=captp_types.ListenMode.SHORTENING_OR_SETTLING
             )
             self.r2e_session.send_message(listen_on_vow_msg)
             second_response = self.r2e_session.expect_promise_resolution(listen_on_vow_msg.exported_resolve_me_desc)
@@ -304,7 +307,8 @@ class HandoffRemoteAsExporter(HandoffTestCase):
             self.r2e_session.bootstrap_object.to_desc_export(),
             [Symbol("withdraw-gift"), signed_handoff_receive],
             False,
-            self.r2e_session.next_import_object
+            self.r2e_session.next_import_object,
+            listen_mode=captp_types.ListenMode.SHORTENING_OR_SETTLING
         )
         self.r2e_session.send_message(withdraw_gift_msg)
 
@@ -343,7 +347,8 @@ class HandoffRemoteAsExporter(HandoffTestCase):
             self.r2e_session.bootstrap_object.to_desc_export(),
             [Symbol("withdraw-gift"), signed_handoff_receive],
             False,
-            self.r2e_session.next_import_object
+            self.r2e_session.next_import_object,
+            listen_mode=captp_types.ListenMode.SHORTENING_OR_SETTLING
         )
         self.r2e_session.send_message(withdraw_gift_msg)
 
@@ -392,7 +397,8 @@ class HandoffRemoteAsGifter(HandoffTestCase):
             self.r2g_sturdyref_enlivener,
             [sturdyref.to_syrup_record()],
             False,
-            self.r2g_session.next_import_object
+            self.r2g_session.next_import_object,
+            listen_mode=captp_types.ListenMode.SHORTENING_OR_SETTLING
         )
         self.r2g_session.send_message(enliven_msg)
 
