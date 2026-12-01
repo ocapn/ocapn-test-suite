@@ -31,11 +31,13 @@ def retry_on_network_timeout(func, retries=3):
 
 class CapTPTestLoader(unittest.loader.TestLoader):
     """ Custom loader which provides the netlayer when constructing the test cases """
-    def __init__(self, netlayer, ocapn_uri, captp_version, test_delay, *args, **kwargs):
+    def __init__(self, netlayer, ocapn_uri, captp_version, crypto_version,
+                 test_delay, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.netlayer = netlayer
         self.ocapn_uri = ocapn_uri
         self.captp_version = captp_version
+        self.crypto_version = crypto_version
         self.test_delay = test_delay
 
     def loadTestsFromTestCase(self, test_case_class):
@@ -47,6 +49,7 @@ class CapTPTestLoader(unittest.loader.TestLoader):
                     self.netlayer,
                     self.ocapn_uri,
                     self.captp_version,
+                    self.crypto_version,
                     self.test_delay,
                     method_name
                 ))
@@ -57,11 +60,13 @@ class CapTPTestLoader(unittest.loader.TestLoader):
 
 class CapTPTestRunner(unittest.TextTestRunner):
 
-    def __init__(self, netlayer, ocapn_uri, captp_version, test_delay, *args, **kwargs):
+    def __init__(self, netlayer, ocapn_uri, captp_version, crypto_version,
+                 test_delay, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.netlayer = netlayer
         self.ocapn_uri = ocapn_uri
         self.captp_version = captp_version
+        self.crypto_version = crypto_version
         self.test_delay = test_delay
 
     def loadTests(self, test_module=None):
@@ -69,6 +74,7 @@ class CapTPTestRunner(unittest.TextTestRunner):
             self.netlayer,
             self.ocapn_uri,
             self.captp_version,
+            self.crypto_version,
             self.test_delay
         )
         if test_module:
@@ -79,11 +85,13 @@ class CapTPTestRunner(unittest.TextTestRunner):
 class CapTPTestCase(unittest.TestCase):
     """ Base class for all CapTP tests """
 
-    def __init__(self, netlayer, ocapn_uri, captp_version, test_delay=0, *args, **kwargs):
+    def __init__(self, netlayer, ocapn_uri, captp_version, crypto_version,
+                 test_delay=0, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.netlayer = netlayer
         self.ocapn_uri = ocapn_uri
         self.captp_version = captp_version
+        self.crypto_version = crypto_version
         self.remote = None
         self._next_answer_pos = 0
         self._next_import_object_pos = 0

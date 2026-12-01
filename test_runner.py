@@ -55,6 +55,11 @@ if __name__ == "__main__":
         default="1.0"
     )
     parser.add_argument(
+        "--crypto-version",
+        help="Override the crypto version sent by the test susite",
+        default="Ed25519_SHA256"
+    )
+    parser.add_argument(
         "-v",
         "--verbose",
         help="More verbose test printing",
@@ -84,6 +89,7 @@ if __name__ == "__main__":
         netlayer,
         ocapn_peer_uri,
         args.captp_version,
+        args.crypto_version,
         args.test_delay,
         verbosity=verbosity
     )

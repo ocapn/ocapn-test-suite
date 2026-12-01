@@ -30,7 +30,7 @@ class OpAbortTest(CapTPTestCase):
 
         with self.assertRaises((TimeoutError, ConnectionAbortedError)):
             # Now setup the session
-            self.remote.setup_session(self.captp_version)
+            self.remote.setup_session(self.captp_version, self.crypto_version)
 
             # Finally see if we can use the setup session by fetching an object
             remote_object = self.remote.fetch_object(OBJECT_TO_FETCH)
@@ -39,7 +39,7 @@ class OpAbortTest(CapTPTestCase):
     # def test_abort_after_setup(self):
     #     """ Aborting a session after setup renders it unusable """
     #     self.remote = self.netlayer.connect(self.ocapn_uri)
-    #     self.remote.setup_session(self.captp_version)
+    #     self.remote.setup_session(self.captp_version, self.crypto_version)
 
     #     # Lets then abort the session and then send our `op:start-session`
     #     abort_op = OpAbort("test-abort-after-setup")

@@ -44,7 +44,7 @@ class CapTPSession:
     def remote_bootstrap_object(self):
         return captp_types.DescExport(position=0)
 
-    def setup_session(self, captp_version):
+    def setup_session(self, captp_version, crypto_version):
         """ Sets up the session by sending a `op:start-sesion` and verifying theirs """
         self.private_key = Ed25519PrivateKey.generate()
         self.public_key = captp_types.CapTPPublicKey.from_private_key(self.private_key)
@@ -57,6 +57,7 @@ class CapTPSession:
         location_sig = self.private_key.sign(encoded_my_location)
         start_session_op = captp_types.OpStartSession(
             captp_version,
+            crypto_version,
             self.public_key,
             self.location,
             location_sig
@@ -113,13 +114,13 @@ class CapTPSession:
 
     @property
     def our_side_id(self):
-        our_encoded_pubkey = self.public_key.to_syrup()
+        our_encoded_pubkey = self.public_key.public_bytes()
         single_hashed_id = hashlib.sha256(our_encoded_pubkey).digest()
         return hashlib.sha256(single_hashed_id).digest()
 
     @property
     def their_side_id(self):
-        their_encoded_pubkey = self.remote_public_key.to_syrup()
+        their_encoded_pubkey = self.remote_public_key.public_bytes()
         single_hashed_id = hashlib.sha256(their_encoded_pubkey).digest()
         return hashlib.sha256(single_hashed_id).digest()
 

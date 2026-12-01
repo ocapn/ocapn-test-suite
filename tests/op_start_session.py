@@ -34,6 +34,7 @@ class OpStartSessionTest(CapTPTestCase):
         )
         start_session_op = OpStartSession(
             self.captp_version,
+            self.crypto_version,
             public_key,
             location,
             location_sig
@@ -43,6 +44,10 @@ class OpStartSessionTest(CapTPTestCase):
         remote_start_session = self.remote.receive_message()
         self.assertIsInstance(remote_start_session, OpStartSession)
         self.assertEqual(remote_start_session.captp_version, self.captp_version)
+        self.assertEqual(
+            remote_start_session.crypto_version,
+            self.crypto_version
+        )
 
     def test_start_session_with_invalid_version(self):
         """ Remote CapTP session aborts upon invalid version """
@@ -57,6 +62,7 @@ class OpStartSessionTest(CapTPTestCase):
         )
         start_session_op = OpStartSession(
             "invalid-version-number",
+            self.crypto_version,
             public_key,
             location,
             location_sig
@@ -78,6 +84,7 @@ class OpStartSessionTest(CapTPTestCase):
         invalid_location_sig = private_key.sign(b"i am invalid")
         start_session_op = OpStartSession(
             self.captp_version,
+            self.crypto_version,
             public_key,
             location,
             invalid_location_sig
@@ -98,7 +105,7 @@ class OpStartSessionTest(CapTPTestCase):
         # same time.
 
         # Setup our session to the the remote side.
-        self.remote.setup_session(self.captp_version)
+        self.remote.setup_session(self.captp_version, self.crypto_version)
 
         # Get the the sturdyref enlivener actor
         sturdyref_enlivener_refr = self.remote.fetch_object(b"gi02I1qghIwPiKGKleCQAOhpy3ZtYRpB")
@@ -136,6 +143,7 @@ class OpStartSessionTest(CapTPTestCase):
         )
         outbound_start_session_op = OpStartSession(
             self.captp_version,
+            self.crypto_version,
             outbound.public_key,
             outbound.location,
             outbound.private_key.sign(syrup_encode(outbound_location_sig))
@@ -155,7 +163,7 @@ class OpStartSessionTest(CapTPTestCase):
         # same time.
 
         # Setup our session to the the remote side.
-        self.remote.setup_session(self.captp_version)
+        self.remote.setup_session(self.captp_version, self.crypto_version)
 
         # Get the the sturdyref enlivener actor
         sturdyref_enlivener_refr = self.remote.fetch_object(b"gi02I1qghIwPiKGKleCQAOhpy3ZtYRpB")
@@ -193,6 +201,7 @@ class OpStartSessionTest(CapTPTestCase):
         )
         outbound_start_session_op = OpStartSession(
             inbound_remote_start_session.captp_version,
+            inbound_remote_start_session.crypto_version,
             outbound.public_key,
             outbound.location,
             outbound.private_key.sign(syrup_encode(outbound_location_sig))

@@ -34,7 +34,7 @@ class CapTPPublicKey:
 
     def __eq__(self, other):
         return isinstance(other, CapTPPublicKey) and \
-            self.to_syrup() == other.to_syrup()
+            self.public_bytes() == other.public_bytes()
 
     def verify(self, *args, **kwargs):
         return self.public_key.verify(*args, **kwargs)
@@ -48,34 +48,9 @@ class CapTPPublicKey:
         return cls(Ed25519PublicKey.from_public_bytes(*args, **kwargs))
 
     def public_bytes(self, *args, **kwargs):
+        kwargs.setdefault("encoding", serialization.Encoding.Raw)
+        kwargs.setdefault("format", serialization.PublicFormat.Raw)
         return self.public_key.public_bytes(*args, **kwargs)
-
-    @classmethod
-    def from_syrup_record(cls, data):
-        assert data[0] == syrup.Symbol("public-key")
-        assert data[1][0] == syrup.Symbol("ecc")
-        assert data[1][1] == [syrup.Symbol("curve"), syrup.Symbol("Ed25519")]
-        assert data[1][2] == [syrup.Symbol("flags"), syrup.Symbol("eddsa")]
-        assert data[1][3][0] == syrup.Symbol("q")
-        encoded_key = data[1][3][1]
-        return cls.from_public_bytes(encoded_key)
-
-    def to_syrup(self):
-        return syrup.syrup_encode(self.to_syrup_record())
-
-    def to_syrup_record(self):
-        return [
-            syrup.Symbol("public-key"),
-            [
-                syrup.Symbol("ecc"),
-                [syrup.Symbol("curve"), syrup.Symbol("Ed25519")],
-                [syrup.Symbol("flags"), syrup.Symbol("eddsa")],
-                [syrup.Symbol("q"), self.public_bytes(
-                    encoding=serialization.Encoding.Raw,
-                    format=serialization.PublicFormat.Raw
-                )]
-            ]
-        ]
 
 
 class CapTPType(ABC):
@@ -225,43 +200,12 @@ class DescSigEnvelope(CapTPType):
         if not isinstance(signed_object, CapTPType):
             raise Exception(f"Expected a CapTPType, but got something else: {signed_object}")
 
-        # Convert from the gcrypt s-expression format to bytes
-        # (sig-val (eddsa (r ...) (s ...))
-        encoded_signature = record.args[1]
-        assert encoded_signature[0] == syrup.Symbol("sig-val")
-        assert len(encoded_signature) == 2
-        encoded_signature = encoded_signature[1]
-        assert encoded_signature[0] == syrup.Symbol("eddsa")
-        assert len(encoded_signature) == 3
-
-        encoded_r = encoded_signature[1]
-        assert encoded_r[0] == syrup.Symbol("r")
-        r = encoded_r[1]
-
-        encoded_s = encoded_signature[2]
-        assert encoded_s[0] == syrup.Symbol("s")
-        s = encoded_s[1]
-
-        signature = r + s
-        return cls(signed_object, signature)
+        return cls(signed_object, record.args[1])
 
     def to_syrup_record(self) -> syrup.Record:
-        # The signature in CapTP is modelled after the gcrypt s-expression format
-        r = self.signature[0:32]
-        s = self.signature[32:]
-
-        encoded_signature = [
-            syrup.Symbol("sig-val"),
-            [
-                syrup.Symbol("eddsa"),
-                [syrup.Symbol("r"), r],
-                [syrup.Symbol("s"), s],
-            ]
-        ]
-
         return syrup.Record(
             syrup.Symbol("desc:sig-envelope"),
-            [self.object.to_syrup_record(), encoded_signature]
+            [self.object.to_syrup_record(), self.signature]
         )
 
 
@@ -288,7 +232,7 @@ class DescHandoffGive(CapTPType):
         assert record.label == syrup.Symbol("desc:handoff-give")
         assert len(record.args) == 5
 
-        receiver_key = CapTPPublicKey.from_syrup_record(record.args[0])
+        receiver_key = CapTPPublicKey.from_public_bytes(record.args[0])
         exporter_location = OCapNPeer.from_syrup_record(record.args[1])
 
         return cls(receiver_key, exporter_location, *record.args[2:])
@@ -298,7 +242,7 @@ class DescHandoffGive(CapTPType):
         return syrup.Record(
             syrup.Symbol("desc:handoff-give"),
             [
-                self.receiver_key.to_syrup_record(),
+                self.receiver_key.public_bytes(),
                 self.exporter_location.to_syrup_record(),
                 self.session,
                 self.gifter_side,
@@ -344,10 +288,19 @@ class DescHandoffReceive(CapTPType):
 
 
 class OpStartSession(CapTPType):
-    """ <op:start-session captp-version session-pubkey location location-sig> """
-    def __init__(self, captp_version: str, session_pubkey: CapTPPublicKey,
-                 location: OCapNPeer, location_sig: bytes):
+    """ <op:start-session captp-version
+                          crypto-version
+                          session-pubkey
+                          location
+                          location-sig> """
+    def __init__(self,
+                 captp_version: str,
+                 crypto_version: str,
+                 session_pubkey: CapTPPublicKey,
+                 location: OCapNPeer,
+                 location_sig: bytes):
         self.captp_version = captp_version
+        self.crypto_version = crypto_version
         self.session_pubkey = session_pubkey
         self.location = location
         self.location_sig = location_sig
@@ -372,41 +325,28 @@ class OpStartSession(CapTPType):
     @classmethod
     def from_syrup_record(cls, record: syrup.Record):
         assert record.label == syrup.Symbol("op:start-session")
-        assert len(record.args) == 4
-        # The session pubkey is encoded as a gcrypt s-expression
-        # (public-key (ecc (curve Ed25519) (flags eddsa) (q <pubkey data>))
-        pubkey = CapTPPublicKey.from_syrup_record(record.args[1])
+        assert len(record.args) == 5
 
-        # The location signature is encoded as a gcrypt s-expression
-        # (sig-val (eddsa (r <r data>) (s <s data>)))
-        encoded_location_sig = record.args[3]
-        assert encoded_location_sig[0] == syrup.Symbol("sig-val")
-        assert encoded_location_sig[1][0] == syrup.Symbol("eddsa")
-        assert encoded_location_sig[1][1][0] == syrup.Symbol("r")
-        assert encoded_location_sig[1][2][0] == syrup.Symbol("s")
-        r = encoded_location_sig[1][1][1]
-        s = encoded_location_sig[1][2][1]
-        location_sig = r + s
+        pubkey = CapTPPublicKey.from_public_bytes(record.args[2])
 
-        location = decode_captp_message(record.args[2])
-        return cls(record.args[0], pubkey, location, location_sig)
+        return cls(
+            captp_version=record.args[0],
+            crypto_version=record.args[1],
+            session_pubkey=pubkey,
+            location=decode_captp_message(record.args[3]),
+            location_sig=record.args[4]
+        )
 
     def to_syrup_record(self) -> syrup.Record:
-        # Convert the location signature to the gcrypt s-expression format
-        r = self.location_sig[0:32]
-        s = self.location_sig[32:]
-        encoded_location_sig = [
-            syrup.Symbol("sig-val"),
-            [
-                syrup.Symbol("eddsa"),
-                [syrup.Symbol("r"), r], [syrup.Symbol("s"), s]
-            ]
-        ]
-
         return syrup.Record(
             syrup.Symbol("op:start-session"),
-            [self.captp_version, self.session_pubkey.to_syrup_record(),
-             self.location.to_syrup_record(), encoded_location_sig]
+            [
+                self.captp_version,
+                self.crypto_version,
+                self.session_pubkey.public_bytes(),
+                self.location.to_syrup_record(),
+                self.location_sig
+             ]
         )
 
 
