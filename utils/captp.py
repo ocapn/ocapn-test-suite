@@ -174,7 +174,8 @@ class CapTPSession:
             to=self.bootstrap_object.to_desc_export(),
             args=[Symbol("fetch"), swiss_num],
             answer_position=self.next_answer.position if pipeline else False,
-            resolve_me_desc=self.next_import_object
+            resolve_me_desc=self.next_import_object,
+            listen_mode=captp_types.ListenMode.SHORTENING_OR_SETTLING
         )
         self.send_message(fetch_msg)
         if pipeline:
@@ -235,7 +236,8 @@ class CapTPSession:
                 # from the promise provided to us.
                 listen_op = captp_types.OpListen(
                     message.args[1].as_export,
-                    self.next_import_object
+                    self.next_import_object,
+                    listen_mode=captp_types.ListenMode.SHORTENING_OR_SETTLING
                 )
                 self.send_message(listen_op)
                 resolve_me_desc = listen_op.exported_resolve_me_desc

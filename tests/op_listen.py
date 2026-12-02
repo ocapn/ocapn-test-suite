@@ -16,7 +16,9 @@ from typing import Tuple
 
 from contrib.syrup import Symbol
 from utils.test_suite import CapTPTestCase
-from utils.captp_types import OpDeliver, OpDeliverOnly, DescImportObject, OpListen
+from utils.captp_types import (
+    OpDeliver, OpDeliverOnly, DescImportObject, OpListen, ListenMode
+)
 
 
 class OpListenTest(CapTPTestCase):
@@ -39,7 +41,8 @@ class OpListenTest(CapTPTestCase):
             to=self.promise_resolver_refr,
             args=[],
             answer_position=False,
-            resolve_me_desc=self.remote.next_import_object
+            resolve_me_desc=self.remote.next_import_object,
+            listen_mode=ListenMode.SHORTENING_OR_SETTLING
         )
         self.remote.send_message(deliver_op)
         response = self.remote.expect_promise_resolution(deliver_op.exported_resolve_me_desc)
@@ -58,6 +61,7 @@ class OpListenTest(CapTPTestCase):
         listen_op = OpListen(
             to=vow.to_desc_export(),
             resolve_me_desc=self.remote.next_import_object,
+            listen_mode=ListenMode.SHORTENING_OR_SETTLING
         )
         self.remote.send_message(listen_op)
 
@@ -85,6 +89,7 @@ class OpListenTest(CapTPTestCase):
         listen_op = OpListen(
             to=vow.to_desc_export(),
             resolve_me_desc=self.remote.next_import_object,
+            listen_mode=ListenMode.SHORTENING_OR_SETTLING
         )
         self.remote.send_message(listen_op)
 
@@ -120,6 +125,7 @@ class OpListenTest(CapTPTestCase):
         listen_op = OpListen(
             to=vow.to_desc_export(),
             resolve_me_desc=self.remote.next_import_object,
+            listen_mode=ListenMode.SHORTENING_OR_SETTLING
         )
         self.remote.send_message(listen_op)
 

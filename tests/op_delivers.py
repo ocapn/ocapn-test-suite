@@ -14,7 +14,7 @@
 
 from contrib.syrup import Symbol
 from utils.test_suite import CapTPTestCase
-from utils.captp_types import OpDeliverOnly, OpDeliver
+from utils.captp_types import OpDeliverOnly, OpDeliver, ListenMode
 
 
 class OpDeliverOnlyTest(CapTPTestCase):
@@ -50,7 +50,8 @@ class OpDeliverTest(CapTPTestCase):
             to=echo_refr,
             args=["foo", 1, False, b"bar", ["baz"]],
             answer_position=False,
-            resolve_me_desc=self.remote.next_import_object
+            resolve_me_desc=self.remote.next_import_object,
+            listen_mode=ListenMode.SHORTENING_OR_SETTLING
         )
         self.remote.send_message(deliver_op)
 
@@ -75,7 +76,8 @@ class OpDeliverTest(CapTPTestCase):
             to=car_factory_builder_refr,
             args=[],
             answer_position=self.remote.next_answer.position,
-            resolve_me_desc=self.remote.next_import_object
+            resolve_me_desc=self.remote.next_import_object,
+            listen_mode=ListenMode.SHORTENING_OR_SETTLING
         )
         self.remote.send_message(build_car_factory_op)
 
@@ -85,7 +87,8 @@ class OpDeliverTest(CapTPTestCase):
             to=build_car_factory_op.vow,
             args=[Symbol("red"), Symbol("zoomracer")],
             answer_position=self.remote.next_answer.position,
-            resolve_me_desc=self.remote.next_import_object
+            resolve_me_desc=self.remote.next_import_object,
+            listen_mode=ListenMode.SHORTENING_OR_SETTLING
         )
         self.remote.send_message(build_car_op)
 
@@ -94,7 +97,8 @@ class OpDeliverTest(CapTPTestCase):
             to=build_car_op.vow,
             args=[],
             answer_position=False,
-            resolve_me_desc=self.remote.next_import_object
+            resolve_me_desc=self.remote.next_import_object,
+            listen_mode=ListenMode.SHORTENING_OR_SETTLING
         )
         self.remote.send_message(drive_op)
         response = self.remote.expect_promise_resolution(drive_op.exported_resolve_me_desc)
@@ -116,7 +120,8 @@ class OpDeliverTest(CapTPTestCase):
             to=car_factory_builder_refr,
             args=[],
             answer_position=self.remote.next_answer.position,
-            resolve_me_desc=self.remote.next_import_object
+            resolve_me_desc=self.remote.next_import_object,
+            listen_mode=ListenMode.SHORTENING_OR_SETTLING
         )
         self.remote.send_message(car_factory_build_op)
 
@@ -125,7 +130,8 @@ class OpDeliverTest(CapTPTestCase):
             to=car_factory_build_op.vow,
             args=[[1, 2, 3, 4, 5]],
             answer_position=self.remote.next_answer.position,
-            resolve_me_desc=self.remote.next_import_object
+            resolve_me_desc=self.remote.next_import_object,
+            listen_mode=ListenMode.SHORTENING_OR_SETTLING
         )
         self.remote.send_message(invalid_make_car_op)
 
@@ -134,7 +140,8 @@ class OpDeliverTest(CapTPTestCase):
             to=invalid_make_car_op.vow,
             args=[],
             answer_position=False,
-            resolve_me_desc=self.remote.next_import_object
+            resolve_me_desc=self.remote.next_import_object,
+            listen_mode=ListenMode.SHORTENING_OR_SETTLING
         )
         self.remote.send_message(drive_op)
         response = self.remote.expect_promise_resolution(drive_op.exported_resolve_me_desc)
