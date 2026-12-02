@@ -24,6 +24,8 @@ from utils import captp_types
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+def random_gift_id():
+    return random.randbytes(32)
 
 class HandoffTestCase(CapTPTestCase):
     """ CapTP test case with two netlayer instances for testing handoffs """
@@ -67,7 +69,7 @@ class HandoffRemoteAsReciever(HandoffTestCase):
             self.e2r_session.close()
         return super().tearDown(*args, **kwargs)
 
-    def make_valid_handoff(self, gift_id=b"my-gift"):
+    def make_valid_handoff(self, gift_id=random_gift_id()):
         # This isn't how real IDs are generated, but it's good enough for testing
         gifter_exporter_session_id = hashlib.sha256(b"Gifter <-> exporter session ID").digest()
         gifter_side_id = hashlib.sha256(b"Gifter side ID").digest()
@@ -189,7 +191,7 @@ class HandoffRemoteAsExporter(HandoffTestCase):
         self.r2e_session.close()
         return super().tearDown(*args, **kwargs)
 
-    def make_valid_handoff(self, gift_id=b"my-gift"):
+    def make_valid_handoff(self, gift_id=random_gift_id()):
         handoff_give = captp_types.DescHandoffGive(
             self.r2g_pubkey,
             self.ocapn_uri,
