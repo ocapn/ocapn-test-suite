@@ -100,6 +100,13 @@ class DescImport(CapTPType, ABC):
         """ Converts to desc:export """
         return DescExport(self.position)
 
+    def gc_op(self, times_seen=1):
+        """ Creates a op:gc-exports for the import """
+        return OpGcExports(
+            [self.position],
+            [times_seen]
+        )
+
 
 class DescImportObject(DescImport):
     """ <desc:import-object position> """
@@ -178,6 +185,10 @@ class DescAnswer(CapTPType):
             syrup.Symbol("desc:answer"),
             [self.position]
         )
+
+    def gc_op(self):
+        """ Creates op:gc-answers for DescAnswer """
+        return OpGcAnswers([self.position])
 
 
 class DescSigEnvelope(CapTPType):
@@ -422,6 +433,10 @@ class OpDeliverOnly(CapTPType):
             [self.to.to_syrup_record(), encoded_args]
         )
 
+    def gc_ops(self):
+        """ Stub to keep the same interface as OpDeliver. There's nothing to GC """
+        return []
+
 
 class OpDeliver(CapTPType):
     """ <op:deliver to args answer-position resolve-me-desc listen-mode> """
@@ -480,6 +495,18 @@ class OpDeliver(CapTPType):
                 self.listen_mode.value
             ]
         )
+
+    def gc_ops(self):
+        """ Creates GC ops for the resolver and answer positions if relevant
+        Note: It only produces a GC with a reference count of 1 and it does
+        not produce any GC operations for the arguments
+        """
+        gc_ops = []
+        if self.resolve_me_desc:
+            gc_ops.append(self.resolve_me_desc.gc_op())
+        if self.answer_position:
+            gc_ops.append(self.vow.gc_op())
+        return gc_ops
 
 
 class OpAbort(CapTPType):

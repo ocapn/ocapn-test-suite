@@ -391,7 +391,8 @@ class HandoffRemoteAsGifter(HandoffTestCase):
 
     def test_provides_valid_handoff_give(self):
         """ Gifter correclty performs handoff and sends valid handoff-give """
-        # Message the sturdyref enlivener getting them to enliven an object on the exporter <-> gifter session
+        # Message the sturdyref enlivener getting them to enliven an object on
+        # the exporter <-> gifter session
         sturdyref = self.random_sturdyref(self.e2g_session)
         enliven_msg = captp_types.OpDeliver(
             self.r2g_sturdyref_enlivener,
@@ -416,8 +417,9 @@ class HandoffRemoteAsGifter(HandoffTestCase):
         )
         self.e2g_session.send_message(fetch_object_reply)
 
-        # The deposit gift and the handoff-give could happen in any other, since we're working in a single threaded
-        # environment, we'll look for one and then if that fails look for the other.
+        # The deposit gift and the handoff-give could happen in any other, since
+        # we're working in a single threaded environment, we'll look for one
+        # and then if that fails look for the other.
         expected_gift_deposit_msg = None
         expected_handoff_give_reply = None
         elapsed_time = 0
@@ -461,3 +463,9 @@ class HandoffRemoteAsGifter(HandoffTestCase):
         self.assertEqual(handoff_give.session, self.e2g_session.id)
         self.assertEqual(handoff_give.gifter_side, self.e2g_session.their_side_id)
         self.assertEqual(handoff_give.gift_id, deposited_gift_id)
+
+        # Send GC operations for both messages we got.
+        for op in expected_gift_deposit_msg.gc_ops():
+            self.e2g_session.send_message(op)
+        for op in expected_handoff_give_reply.gc_ops():
+            self.r2g_session.send_message(op)

@@ -158,11 +158,17 @@ class OpGcAnswersTest(GCTestCase):
         # wait for the GC operation which should come soon after.
         greeting_op = self.remote.expect_message_to(object_to_greet.to_desc_export())
 
-        greeting_reply = OpDeliverOnly(
-            greeting_op.exported_resolve_me_desc,
-            [Symbol("fulfill"), "Hello"]
-        )
-        self.remote.send_message(greeting_reply)
+        # If they included a resolver, we should provide them with a reeting
+        if greeting_op.resolve_me_desc:
+            greeting_reply = OpDeliverOnly(
+                greeting_op.exported_resolve_me_desc,
+                [Symbol("fulfill"), "Hello"]
+            )
+            self.remote.send_message(greeting_reply)
+
+        # Send any GC ops for the greeting op:deliver
+        for gc_op in greeting_op.gc_ops():
+            self.remote.send_message(gc_op)
 
         timeout = 15
         while timeout > 0:
