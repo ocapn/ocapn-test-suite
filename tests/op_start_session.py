@@ -24,8 +24,6 @@ class OpStartSessionTest(CapTPTestCase):
 
     def test_captp_remote_version(self):
         """ Remote CapTP session sends a valid `op:start-session` """
-        self.remote = self.netlayer.connect(self.ocapn_uri)
-
         private_key = Ed25519PrivateKey.generate()
         public_key = CapTPPublicKey.from_private_key(private_key)
         location = self.netlayer.location
@@ -51,8 +49,6 @@ class OpStartSessionTest(CapTPTestCase):
 
     def test_start_session_with_invalid_version(self):
         """ Remote CapTP session aborts upon invalid version """
-        self.remote = self.netlayer.connect(self.ocapn_uri)
-
         # Send our own `op:start-session` message with an invalid version.
         private_key = Ed25519PrivateKey.generate()
         public_key = CapTPPublicKey.from_private_key(private_key)
@@ -75,8 +71,6 @@ class OpStartSessionTest(CapTPTestCase):
 
     def test_start_session_with_invalid_signature(self):
         """ Remote CapTP session aborts upon invalid location signature """
-        self.remote = self.netlayer.connect(self.ocapn_uri)
-
         # Send our own `op:start-session` message with an invalid signature.
         private_key = Ed25519PrivateKey.generate()
         public_key = CapTPPublicKey.from_private_key(private_key)
@@ -97,8 +91,6 @@ class OpStartSessionTest(CapTPTestCase):
 
     def test_crossed_hellos_mitigation_aborts_inbound(self):
         """ Crossed Hellos Problem is detected: inbound connection aborts """
-        self.remote = self.netlayer.connect(self.ocapn_uri)
-
         # To cause the remote side to try to open a session with us, we'll need to
         # use the "sturdyref enlivener" and get them to make a session to another
         # session we control, where we can make an outbound session to them at the
@@ -111,22 +103,24 @@ class OpStartSessionTest(CapTPTestCase):
         sturdyref_enlivener_refr = self.remote.fetch_object(b"gi02I1qghIwPiKGKleCQAOhpy3ZtYRpB")
 
         # Setup other session to try a crossed hellos and create a sturdyref to it.
-        netlayer_class = type(self.netlayer)
-        other_session = netlayer_class()
+        other_session = self.netlayer.create_new_netlayer()
         sturdyref = ocapn_uris.OCapNSturdyref(other_session.location, b"my-object")
 
         # Send the message getting the other session to enliven it.
         msg = OpDeliverOnly(sturdyref_enlivener_refr, [sturdyref.to_syrup_record()])
         self.remote.send_message(msg)
 
+        # This must be above .accept so we don't do session re-use.
+        outbound, is_new = other_session.connect(self.ocapn_peer)
+        assert is_new
+
         # Wait for our inbound connection
-        inbound = other_session.accept()
+        inbound = other_session.accept(self.ocapn_peer)
         inbound.private_key = Ed25519PrivateKey.generate()
         inbound.public_key = CapTPPublicKey.from_private_key(inbound.private_key)
         inbound_remote_start_session = inbound.expect_message_type(OpStartSession)
         inbound.remote_public_key = inbound_remote_start_session.session_pubkey
 
-        outbound = other_session.connect(self.ocapn_uri)
         # We need to keep generating a key until we find one where the outbound session
         # would win out.
         while True:
@@ -155,8 +149,6 @@ class OpStartSessionTest(CapTPTestCase):
 
     def test_crossed_hellos_mitigation_outbound_aborts(self):
         """ Crossed Hellos Problem is detected: outbound connection aborts """
-        self.remote = self.netlayer.connect(self.ocapn_uri)
-
         # To cause the remote side to try to open a session with us, we'll need to
         # use the "sturdyref enlivener" and get them to make a session to another
         # session we control, where we can make an outbound session to them at the
@@ -169,22 +161,24 @@ class OpStartSessionTest(CapTPTestCase):
         sturdyref_enlivener_refr = self.remote.fetch_object(b"gi02I1qghIwPiKGKleCQAOhpy3ZtYRpB")
 
         # Setup other session to try a crossed hellos and create a sturdyref to it.
-        netlayer_class = type(self.netlayer)
-        other_session = netlayer_class()
+        other_session = self.netlayer.create_new_netlayer()
         sturdyref = ocapn_uris.OCapNSturdyref(other_session.location, b"my-object")
 
         # Send the message getting the other session to enliven it.
         msg = OpDeliverOnly(sturdyref_enlivener_refr, [sturdyref.to_syrup_record()])
         self.remote.send_message(msg)
 
+        # Must be above .accept to avoid re-use
+        outbound, is_new = other_session.connect(self.ocapn_peer)
+        assert is_new
+
         # Wait for our inbound connection
-        inbound = other_session.accept()
+        inbound = other_session.accept(self.ocapn_peer)
         inbound.private_key = Ed25519PrivateKey.generate()
         inbound.public_key = CapTPPublicKey.from_private_key(inbound.private_key)
         inbound_remote_start_session = inbound.expect_message_type(OpStartSession)
         inbound.remote_public_key = inbound_remote_start_session.session_pubkey
 
-        outbound = other_session.connect(self.ocapn_uri)
         # We need to keep generating a key until we find one where the outbound session
         # would win out.
         while True:

@@ -66,6 +66,12 @@ class ReadSocketIO:
 
 class CapTPSocket(socket.socket):
 
+    active: bool
+
+    def __init__(self, *args, **kwargs):
+        self.active = True
+        return super().__init__(*args, **kwargs)
+
     def __del__(self):
         self.close()
 
@@ -95,11 +101,24 @@ class CapTPSocket(socket.socket):
         assert isinstance(message, syrup.Record)
         return decode_captp_message(message)
 
+    def close(self, *args, **kwargs):
+        """ Closes the socket """
+        self.active = False
+        return super().close(*args, **kwargs)
+
 
 class Netlayer(ABC):
     """ Base class for all netlayers """
 
     location: OCapNPeer
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+    @abstractmethod
+    def create_new_netlayer(self):
+        """ Creates a new netlayer with any relevant config """
+        pass
 
     @abstractmethod
     def connect(self, ocapn_peer: OCapNPeer) -> CapTPSession:

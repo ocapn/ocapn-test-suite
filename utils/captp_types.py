@@ -17,7 +17,7 @@ from abc import ABC, abstractmethod
 from contrib import syrup
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from utils.ocapn_uris import OCapNPeer
+from utils.ocapn_uris import OCapNPeer, OCapNSturdyref
 
 from cryptography.hazmat.primitives import serialization
 
@@ -586,6 +586,7 @@ CAPTP_TYPES = {
 
     # OCapN URIs
     syrup.Symbol("ocapn-peer"): OCapNPeer,
+    syrup.Symbol("ocapn-sturdyref"): OCapNSturdyref,
 }
 
 

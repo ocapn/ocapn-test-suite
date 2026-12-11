@@ -22,8 +22,6 @@ class OpAbortTest(CapTPTestCase):
 
     def test_abort_before_setup(self):
         """ Aborting a session before a session has been fully setup """
-        self.remote = self.netlayer.connect(self.ocapn_uri)
-
         # Lets then abort the session and then send our `op:start-session`
         abort_op = OpAbort("test-abort-before-setup")
         self.remote.send_message(abort_op)
@@ -34,11 +32,9 @@ class OpAbortTest(CapTPTestCase):
 
             # Finally see if we can use the setup session by fetching an object
             remote_object = self.remote.fetch_object(OBJECT_TO_FETCH)
-            print(remote_object)
 
     # def test_abort_after_setup(self):
     #     """ Aborting a session after setup renders it unusable """
-    #     self.remote = self.netlayer.connect(self.ocapn_uri)
     #     self.remote.setup_session(self.captp_version, self.crypto_version)
 
     #     # Lets then abort the session and then send our `op:start-session`

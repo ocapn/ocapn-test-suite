@@ -31,11 +31,11 @@ def retry_on_network_timeout(func, retries=3):
 
 class CapTPTestLoader(unittest.loader.TestLoader):
     """ Custom loader which provides the netlayer when constructing the test cases """
-    def __init__(self, netlayer, ocapn_uri, captp_version, crypto_version,
+    def __init__(self, netlayer, ocapn_peer, captp_version, crypto_version,
                  test_delay, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.netlayer = netlayer
-        self.ocapn_uri = ocapn_uri
+        self.ocapn_peer = ocapn_peer
         self.captp_version = captp_version
         self.crypto_version = crypto_version
         self.test_delay = test_delay
@@ -47,7 +47,7 @@ class CapTPTestLoader(unittest.loader.TestLoader):
             for method_name in names:
                 tests.append(test_case_class(
                     self.netlayer,
-                    self.ocapn_uri,
+                    self.ocapn_peer,
                     self.captp_version,
                     self.crypto_version,
                     self.test_delay,
@@ -60,11 +60,11 @@ class CapTPTestLoader(unittest.loader.TestLoader):
 
 class CapTPTestRunner(unittest.TextTestRunner):
 
-    def __init__(self, netlayer, ocapn_uri, captp_version, crypto_version,
+    def __init__(self, netlayer, ocapn_peer, captp_version, crypto_version,
                  test_delay, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.netlayer = netlayer
-        self.ocapn_uri = ocapn_uri
+        self.ocapn_peer = ocapn_peer
         self.captp_version = captp_version
         self.crypto_version = crypto_version
         self.test_delay = test_delay
@@ -72,7 +72,7 @@ class CapTPTestRunner(unittest.TextTestRunner):
     def loadTests(self, test_module=None):
         loader = CapTPTestLoader(
             self.netlayer,
-            self.ocapn_uri,
+            self.ocapn_peer,
             self.captp_version,
             self.crypto_version,
             self.test_delay
@@ -85,11 +85,11 @@ class CapTPTestRunner(unittest.TextTestRunner):
 class CapTPTestCase(unittest.TestCase):
     """ Base class for all CapTP tests """
 
-    def __init__(self, netlayer, ocapn_uri, captp_version, crypto_version,
+    def __init__(self, netlayer, ocapn_peer, captp_version, crypto_version,
                  test_delay=0, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.netlayer = netlayer
-        self.ocapn_uri = ocapn_uri
+        self.ocapn_peer = ocapn_peer
         self.captp_version = captp_version
         self.crypto_version = crypto_version
         self.remote = None
@@ -99,7 +99,8 @@ class CapTPTestCase(unittest.TestCase):
 
     @retry_on_network_timeout
     def setUp(self) -> None:
-        self.remote = self.netlayer.connect(self.ocapn_uri)
+        self.remote, is_new = self.netlayer.connect(self.ocapn_peer)
+        assert is_new, "Expected session to be new"
         return super().setUp()
 
     def tearDown(self) -> None:

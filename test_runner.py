@@ -23,15 +23,22 @@ from netlayers.onion import OnionNetlayer
 from netlayers.testing_only_tcp import TestingOnlyTCPNetlayer
 
 
-def setup_netlayer(ocapn_peer):
+def setup_netlayer(ocapn_peer, captp_version, crypto_version):
     """ Setup the netlayer for the provided OCapN peer """
     if ocapn_peer.transport == Symbol("onion"):
-        return OnionNetlayer()
+        return OnionNetlayer(
+            captp_version=captp_version,
+            crypto_version=crypto_version
+        )
     elif ocapn_peer.transport == Symbol("tcp-testing-only"):
         if ocapn_peer.hints.get("port") is None:
             raise Exception("All tcp-testing-only URIs require a port")
         else:
-            return TestingOnlyTCPNetlayer(ocapn_peer.hints.get("host"))
+            return TestingOnlyTCPNetlayer(
+                ocapn_peer.hints.get("host"),
+                captp_version=captp_version,
+                crypto_version=crypto_version
+            )
     else:
         raise ValueError(f"Unsupported transport layer: {ocapn_peer.transport}")
 
@@ -78,7 +85,11 @@ if __name__ == "__main__":
     ocapn_peer_uri = OCapNPeer.from_uri(args.locator)
 
     try:
-        netlayer = setup_netlayer(ocapn_peer_uri)
+        netlayer = setup_netlayer(
+            ocapn_peer_uri,
+            args.captp_version,
+            args.crypto_version
+        )
     except ImportError as e:
         print(f"Unable to setup netlayer: {e}")
         sys.exit(1)

@@ -25,6 +25,7 @@ class GCTestCase(CapTPTestCase):
         # These represent the wire_delta provided to us by the other side.
         self.gc_exports = {}
         self.gc_answers = set()
+        return super().setUp(*args, **kwargs)
 
     def _handle_gc_message(self, timeout=30):
         while timeout > 0:
@@ -51,7 +52,6 @@ class OpGcExportsTest(GCTestCase):
 
     def test_gc_export_emitted_single_object(self):
         """ op:gc-export is emitted for an object """
-        self.remote = self.netlayer.connect(self.ocapn_uri)
         self.remote.setup_session(self.captp_version, self.crypto_version)
 
         echo_gc_refr = self.remote.fetch_object(b"IO58l1laTyhcrgDKbEzFOO32MDd6zE5w")
@@ -79,7 +79,6 @@ class OpGcExportsTest(GCTestCase):
 
     def test_gc_export_with_multiple_refrences(self):
         """ op:gc-export has correct wire-delta for multiple references in the same message """
-        self.remote = self.netlayer.connect(self.ocapn_uri)
         self.remote.setup_session(self.captp_version, self.crypto_version)
 
         echo_gc_refr = self.remote.fetch_object(b"IO58l1laTyhcrgDKbEzFOO32MDd6zE5w")
@@ -109,7 +108,6 @@ class OpGcExportsTest(GCTestCase):
 
     def test_gc_export_with_multiple_refrences_in_different_messages(self):
         """ op:gc-export has correct wire-delta for multiple references in different messages """
-        self.remote = self.netlayer.connect(self.ocapn_uri)
         self.remote.setup_session(self.captp_version, self.crypto_version)
 
         echo_gc_refr = self.remote.fetch_object(b"IO58l1laTyhcrgDKbEzFOO32MDd6zE5w")
@@ -143,7 +141,6 @@ class OpGcAnswersTest(GCTestCase):
     """ `op:gc-answer` - Garbage Collection for promises (answers) """
 
     def test_gc_answer(self):
-        self.remote = self.netlayer.connect(self.ocapn_uri)
         self.remote.setup_session(self.captp_version, self.crypto_version)
         greeter_ref = self.remote.fetch_object(b"VMDDd1voKWarCe2GvgLbxbVFysNzRPzx")
 

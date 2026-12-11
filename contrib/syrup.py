@@ -67,6 +67,10 @@ def netstring_encode(bstr, joiner=b':'):
 
 
 def syrup_encode(obj):
+    # bytearrays are bytes, but mutable. Encode them the same
+    if isinstance(obj, bytearray):
+        return syrup_encode(bytes(obj))
+
     # Bytes are like <bytes-len>:<bytes>
     if isinstance(obj, bytes):
         return netstring_encode(obj)

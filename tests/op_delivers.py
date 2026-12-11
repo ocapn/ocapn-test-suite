@@ -22,7 +22,6 @@ class OpDeliverOnlyTest(CapTPTestCase):
 
     def test_send_deliver_only(self):
         """ Send a message to an actor without a reply """
-        self.remote = self.netlayer.connect(self.ocapn_uri)
         self.remote.setup_session(self.captp_version, self.crypto_version)
 
         greeter_refr = self.remote.fetch_object(b"VMDDd1voKWarCe2GvgLbxbVFysNzRPzx")
@@ -41,7 +40,6 @@ class OpDeliverTest(CapTPTestCase):
 
     def test_deliver_with_resolver(self):
         """ Deliver occurs with a response to the resolve me descriptor """
-        self.remote = self.netlayer.connect(self.ocapn_uri)
         self.remote.setup_session(self.captp_version, self.crypto_version)
 
         echo_refr = self.remote.fetch_object(b"IO58l1laTyhcrgDKbEzFOO32MDd6zE5w")
@@ -62,7 +60,6 @@ class OpDeliverTest(CapTPTestCase):
 
     def test_deliver_promise_pipeline(self):
         """ Can promise pipeline on multiple messages """
-        self.remote = self.netlayer.connect(self.ocapn_uri)
         self.remote.setup_session(self.captp_version, self.crypto_version)
 
         car_factory_builder_refr = self.remote.fetch_object(
@@ -106,7 +103,6 @@ class OpDeliverTest(CapTPTestCase):
 
     def test_promise_pipeline_with_break(self):
         """ Pomise pipelining handles a broken promise when pipelining """
-        self.remote = self.netlayer.connect(self.ocapn_uri)
         self.remote.setup_session(self.captp_version, self.crypto_version)
 
         car_factory_builder_refr = self.remote.fetch_object(

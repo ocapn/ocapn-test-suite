@@ -12,10 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import base64
 import urllib.parse
 
 from contrib.syrup import Symbol, Record, syrup_encode
 
+BASE64_URL_ALTCHARS = b"-_"
 
 class OCapNURI:
 
@@ -29,22 +31,37 @@ class OCapNURI:
 class OCapNPeer(OCapNURI):
     """ <ocapn-peer transport address hints> """
 
-    def __init__(self, transport: Symbol, address: str, hints):
+    def __init__(self, transport: Symbol, designator: str, hints):
         self.transport = transport
-        self.address = address
+        self.designator = designator
         self.hints = hints
 
     def __eq__(self, other):
         return isinstance(other, OCapNPeer) and self.to_syrup() == other.to_syrup()
 
+    def __hash__(self):
+        return hash((self.transport, self.designator))
+
+    @property
+    def netloc(self):
+        return ".".join([self.designator, str(self.transport)])
+
+    @property
+    def query(self):
+        return urllib.parse.urlencode(self.hints, doseq=True) if self.hints else ""
+
+    @classmethod
+    def from_parsed_uri(cls, uri: urllib.parse.ParseResult):
+        assert uri.scheme == "ocapn"
+        hints = urllib.parse.parse_qsl(uri.query, strict_parsing=True)
+        designator, transport = uri.netloc.rsplit(".", 1)
+        return cls(Symbol(transport), designator, dict(hints))
+
     @classmethod
     def from_uri(cls, uri: str):
-        """ Converts from the URI fromat ocapn://<address>.<transport> """
+        """ Converts from the URI format ocapn://<address>.<transport> """
         parsed = urllib.parse.urlparse(uri)
-        assert parsed.scheme == "ocapn"
-        hints = urllib.parse.parse_qsl(parsed.query, strict_parsing=True)
-        designator, transport = parsed.netloc.rsplit(".", 1)
-        return cls(Symbol(transport), designator, dict(hints))
+        return cls.from_parsed_uri(parsed)
 
     @classmethod
     def from_syrup_record(cls, record: Record):
@@ -55,12 +72,11 @@ class OCapNPeer(OCapNURI):
     def to_syrup_record(self) -> Record:
         return Record(
             Symbol("ocapn-peer"),
-            [self.transport, self.address, self.hints]
+            [self.transport, self.designator, self.hints]
         )
 
     def to_uri(self) -> str:
-        query = urllib.parse.urlencode(self.hints, doseq=True) if self.hints else ""
-        return urllib.parse.urlunparse(("ocapn", self.address, "", "", query, ""))
+        return urllib.parse.urlunparse(("ocapn", self.netloc, "", "", self.query, ""))
 
 
 class OCapNSturdyref(OCapNURI):
@@ -72,6 +88,24 @@ class OCapNSturdyref(OCapNURI):
 
     def __eq__(self, other):
         return isinstance(other, OCapNSturdyref) and self.to_syrup() == other.to_syrup()
+
+    @classmethod
+    def from_uri(cls, uri: str):
+        """ Converts from the URI format <ocapn-peer>/s/<swiss-num> """
+        # TODO: It'd be good to re-use the parsing for OCapNPeer
+        parsed = urllib.parse.urlparse(uri)
+        assert parsed.path.startswith("/s/")
+        peer = OCapNPeer.from_parsed_uri(parsed)
+        encoded_swiss_num = parsed.path[3:].encode("ascii")
+        # In python 3.15 padding was added, the version is new too to depend on
+        # for now, but TODO: use padding=False in the future.
+        padding_length = len(encoded_swiss_num) % 4
+        encoded_swiss_num += b"="*padding_length
+        swiss_num = base64.b64decode(
+            encoded_swiss_num,
+            altchars=BASE64_URL_ALTCHARS
+        )
+        return cls(peer, swiss_num)
 
     @classmethod
     def from_syrup_record(cls, record: Record):
@@ -87,5 +121,13 @@ class OCapNSturdyref(OCapNURI):
         )
 
     def to_uri(self):
-        peer_uri = self.peer.to_uri()
-        return f"{peer_uri}/s/{self.swiss_num}"
+        # TODO: When we can rely on python 3.15 use padded=False
+        encoded_swiss_num = base64.b64encode(
+            self.swiss_num,
+            altchars=BASE64_URL_ALTCHARS
+        ).decode("ascii").rstrip("=")
+
+        return urllib.parse.urlunparse(
+            # (scheme, netloc, path, params, query, fragment)
+            ("ocapn", self.peer.netloc, f"/s/{encoded_swiss_num}", "", self.peer.query, "")
+        )

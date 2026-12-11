@@ -117,9 +117,9 @@ class Socks5Proxy(CapTPSocket):
 class OnionNetlayer(Netlayer):
     PORT = 9045
 
-    def __init__(self):
+    def __init__(self, *args, **kwargs):
         import stem.process
-        self._connections = []
+        self.sessions = {}
 
         # Create a temp directory for us to use for tor
         self._temp_dir = tempfile.TemporaryDirectory()
@@ -142,28 +142,44 @@ class OnionNetlayer(Netlayer):
         )
         self._control_socket.connect(control_socket_path)
         self._incoming_control_socket, self.location = self.add_hidden_service()
+        return super().__init__(*args, **kwargs)
 
     def __del__(self):
         self.shutdown()
 
+    def create_new_netlayer(self):
+        return OnionNetlayer()
+
     def connect(self, ocapn_peer: OCapNPeer) -> CapTPSession:
         """ Connect to the remote peer """
-        # Finally setup a socket and connect to the CapTP server
-        hidden_service_uri = f"{ocapn_peer.address}.onion"
+        if ocapn_peer in self.sessions:
+            session = self.sessions[ocapn_peer]
+            if session.active:
+                return session, False
+            del self.sessions[ocapn_peer]
+
+        hidden_service_uri = f"{ocapn_peer.designator}.onion"
         onion_sock = Socks5Proxy(self._unix_socket_path)
         onion_sock.connect(hidden_service_uri, self.PORT)
 
         connection = CapTPSocket.from_socket(onion_sock)
-        self._connections.append(connection)
-        return CapTPSession(connection, self.location, is_outbound=True)
+        session = CapTPSession(connection, self.location, is_outbound=True)
+        self.sessions[ocapn_peer] = session
+        return session, True
 
-    def accept(self, timeout=120) -> CapTPSession:
-        """ Blocks until a CapTP connection is received, returning the socket """
+    def accept(self, ocapn_peer: OCapNPeer, timeout=120) -> CapTPSession:
+        """ Blocks until a CapTP connection is received, returning the socket
+
+        Normally the netlayer handles the op:start-session which should tell us
+        the peer identity of the incoming connection. Unfortunately, since the
+        tests often need that, we don't handle this here. The caller will know
+        the identity of the peer so we just ask them to pass it in."""
         self._incoming_control_socket.settimeout(timeout)
         sock, addr = self._incoming_control_socket.accept()
         connection = CapTPSocket.from_socket(sock)
-        self._connections.append(connection)
-        return CapTPSession(connection, self.location, is_outbound=False)
+        session = CapTPSession(connection, self.location, is_outbound=False)
+        self.sessions[ocapn_peer] = session
+        return session
 
     def _read_and_expect(self, socket, expected):
         """ Read from a socket and expect a specific value """
@@ -222,8 +238,8 @@ class OnionNetlayer(Netlayer):
 
     def shutdown(self):
         """ Shuts down the netlayer """
-        for connection in self._connections:
-            connection.close()
+        for peer, session in self.sessions.items():
+            session.close()
 
         # These attributes are setup in the __init__ method, so should always exist
         # however there are situations where an error occurs before they are set

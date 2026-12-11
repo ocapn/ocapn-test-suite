@@ -30,10 +30,6 @@ def random_gift_id():
 class HandoffTestCase(CapTPTestCase):
     """ CapTP test case with two netlayer instances for testing handoffs """
 
-    def _create_new_netlayer(self):
-        netlayer_class = type(self.netlayer)
-        return netlayer_class()
-
     def _generate_two_keypairs(self):
         """ Generate two keypairs to represent those of a session between two peers """
         peer_a_private_key = Ed25519PrivateKey.generate()
@@ -50,10 +46,11 @@ class HandoffRemoteAsReciever(HandoffTestCase):
 
     @retry_on_network_timeout
     def setUp(self, *args, **kwargs):
-        self.other_netlayer = self._create_new_netlayer()
+        self.other_netlayer = self.netlayer.create_new_netlayer()
+        self.e2r_session = None
 
         # Create a gifter and exporter sessions
-        self.g2r_session = self.netlayer.connect(self.ocapn_uri)
+        self.g2r_session, is_new = self.netlayer.connect(self.ocapn_peer)
         self.g2r_session.setup_session(self.captp_version, self.crypto_version)
 
         # Get the greeter
@@ -100,7 +97,7 @@ class HandoffRemoteAsReciever(HandoffTestCase):
         self.g2r_session.send_message(deliver_msg)
 
         # The receiver should connect to us
-        self.e2r_session = self.other_netlayer.accept()
+        self.e2r_session = self.other_netlayer.accept(self.ocapn_peer)
         self.e2r_session.setup_session(self.captp_version, self.crypto_version)
 
         # The receiver should then create their own desc:handoff-receive and connect to the exporter
@@ -140,7 +137,7 @@ class HandoffRemoteAsReciever(HandoffTestCase):
         self.g2r_session.send_message(deliver_msg)
 
         # The receiver should connect to us
-        self.e2r_session = self.other_netlayer.accept()
+        self.e2r_session = self.other_netlayer.accept(self.ocapn_peer)
         self.e2r_session.setup_session(self.captp_version, self.crypto_version)
 
         # The receiver should then create their own desc:handoff-receive and connect to the exporter
@@ -172,12 +169,12 @@ class HandoffRemoteAsExporter(HandoffTestCase):
 
     @retry_on_network_timeout
     def setUp(self, *args, **kwargs):
-        self.other_netlayer = self._create_new_netlayer()
+        self.other_netlayer = self.netlayer.create_new_netlayer()
 
         # Create a gifter and exporter sessions
-        self.g2e_session = self.netlayer.connect(self.ocapn_uri)
+        self.g2e_session, is_new = self.netlayer.connect(self.ocapn_peer)
         self.g2e_session.setup_session(self.captp_version, self.crypto_version)
-        self.r2e_session = self.other_netlayer.connect(self.ocapn_uri)
+        self.r2e_session, is_new = self.other_netlayer.connect(self.ocapn_peer)
         self.r2e_session.setup_session(self.captp_version, self.crypto_version)
 
         # Since we're both the gifter and exporter, let's just mimic a connection
@@ -194,7 +191,7 @@ class HandoffRemoteAsExporter(HandoffTestCase):
     def make_valid_handoff(self, gift_id=random_gift_id()):
         handoff_give = captp_types.DescHandoffGive(
             self.r2g_pubkey,
-            self.ocapn_uri,
+            self.ocapn_peer,
             self.g2e_session.id,
             self.g2e_session.our_side_id,
             gift_id
@@ -364,12 +361,12 @@ class HandoffRemoteAsGifter(HandoffTestCase):
 
     @retry_on_network_timeout
     def setUp(self, *args, **kwargs):
-        self.other_netlayer = self._create_new_netlayer()
+        self.other_netlayer = self.netlayer.create_new_netlayer()
 
         # Create a gifter and exporter sessions
-        self.r2g_session = self.netlayer.connect(self.ocapn_uri)
+        self.r2g_session, is_new = self.netlayer.connect(self.ocapn_peer)
         self.r2g_session.setup_session(self.captp_version, self.crypto_version)
-        self.e2g_session = self.other_netlayer.connect(self.ocapn_uri)
+        self.e2g_session, is_new = self.other_netlayer.connect(self.ocapn_peer)
         self.e2g_session.setup_session(self.captp_version, self.crypto_version)
 
         # Since we're both the gifter and exporter, let's just mimic a connection

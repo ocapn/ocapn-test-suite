@@ -29,10 +29,12 @@ class CapTPSession:
         self.public_key = None
         self.private_key = None
         self.remote_public_key = None
+        self.remote_location = None
 
         self._next_import_position = 0
         self._next_answer_position = 0
         self._next_handoff_count = 0
+        self._active = True
 
         self.remote_seen_handoff_counts = set()
 
@@ -68,9 +70,15 @@ class CapTPSession:
         remote_start_session = self.receive_message()
         assert isinstance(remote_start_session, captp_types.OpStartSession)
         self.remote_public_key = remote_start_session.session_pubkey
+        self.remote_location = remote_start_session.location
+
+    @property
+    def active(self):
+        return self._active and self.connection.active
 
     def close(self):
         """ Aborts the connection and closes the socket """
+        self._active = False
         try:
             abort_msg = captp_types.OpAbort("session closed")
             self.connection.send_message(abort_msg)
@@ -86,12 +94,14 @@ class CapTPSession:
         deliver_ops = (captp_types.OpDeliverOnly, captp_types.OpDeliver)
         if isinstance(msg, deliver_ops) and isinstance(msg.to, captp_types.DescImport):
             raise Exception("Attempting to send message to exported object")
-
         self.connection.send_message(msg)
 
     def receive_message(self, timeout=60):
         """ Receive a message from the remote """
         msg = self.connection.receive_message(timeout=timeout)
+
+        if isinstance(msg, captp_types.OpAbort):
+            self._active = False
 
         # Find out if the message is a deliver which may contain a handoff receive
         # If it is, we should keep track of the handoff counts we've seen so far.
