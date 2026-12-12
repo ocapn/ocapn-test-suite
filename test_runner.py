@@ -21,6 +21,7 @@ from utils.ocapn_uris import OCapNPeer
 from utils.test_suite import CapTPTestRunner
 from netlayers.onion import OnionNetlayer
 from netlayers.testing_only_tcp import TestingOnlyTCPNetlayer
+from netlayers.noise import NoiseNetlayer
 
 
 def setup_netlayer(ocapn_peer, captp_version, crypto_version):
@@ -39,6 +40,16 @@ def setup_netlayer(ocapn_peer, captp_version, crypto_version):
                 captp_version=captp_version,
                 crypto_version=crypto_version
             )
+    elif ocapn_peer.transport == Symbol('noise'):
+        return NoiseNetlayer(
+            setup_netlayer(
+                NoiseNetlayer.derive_transport_peer(ocapn_peer),
+                captp_version,
+                crypto_version
+            ),
+            captp_version,
+            crypto_version
+        )
     else:
         raise ValueError(f"Unsupported transport layer: {ocapn_peer.transport}")
 

@@ -1,7 +1,5 @@
-(use-modules (gnu packages python)
-             (gnu packages python-xyz)
-             (gnu packages tor)
-             (guix packages))
+(use-modules (guix packages))
 
 (specifications->manifest
-    (list "python" "python-stem" "python-cryptography" "tor"))
+ (list "python" "python-stem" "python-cryptography" "tor"
+       "python-noiseprotocol"))

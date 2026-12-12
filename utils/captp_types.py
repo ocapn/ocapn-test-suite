@@ -504,8 +504,6 @@ class OpDeliver(CapTPType):
         gc_ops = []
         if self.resolve_me_desc:
             gc_ops.append(self.resolve_me_desc.gc_op())
-        if self.answer_position:
-            gc_ops.append(self.vow.gc_op())
         return gc_ops
 
 
