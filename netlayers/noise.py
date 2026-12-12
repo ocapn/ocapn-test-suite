@@ -15,10 +15,6 @@
 import base64
 import io
 
-# DEBUG REMOVE ME
-import time
-import random
-
 from contrib import syrup
 from netlayers.base import Netlayer
 from netlayers.onion import OnionNetlayer
