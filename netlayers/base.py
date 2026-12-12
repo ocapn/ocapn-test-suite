@@ -113,7 +113,15 @@ class Netlayer(ABC):
     location: OCapNPeer
 
     def __init__(self, *args, **kwargs):
+        self.sessions = {}
         pass
+
+    def retrieve_session(self, ocapn_peer: OCapNPeer):
+        if ocapn_peer not in self.sessions:
+            return None
+        session = self.sessions[ocapn_peer]
+        if session.active:
+            return session
 
     @abstractmethod
     def create_new_netlayer(self):
@@ -126,6 +134,6 @@ class Netlayer(ABC):
         pass
 
     @abstractmethod
-    def accept(self) -> CapTPSession:
+    def accept(self, ocapn_peer: OCapNPeer, timeout=5) -> CapTPSession:
         """ Accept a connection from a remote peer returning a connection """
         pass

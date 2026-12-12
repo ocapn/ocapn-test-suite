@@ -31,10 +31,16 @@ class CapTPSession:
         self.remote_public_key = None
         self.remote_location = None
 
-        self._next_import_position = 0
+        # Next import position is 1 as the bootstrap object is at 0
+        self._next_import_position = 1
         self._next_answer_position = 0
         self._next_handoff_count = 0
         self._active = True
+
+        # This is a hopper for messages which don't get handled
+        # when requesting a new message, one of these will be taken
+        # if available.
+        self._messages = []
 
         self.remote_seen_handoff_counts = set()
 
@@ -96,8 +102,11 @@ class CapTPSession:
             raise Exception("Attempting to send message to exported object")
         self.connection.send_message(msg)
 
-    def receive_message(self, timeout=60):
+    def receive_message(self, timeout=60, from_queue=True):
         """ Receive a message from the remote """
+        if self._messages and from_queue:
+            return self._messages.pop(0)
+
         msg = self.connection.receive_message(timeout=timeout)
 
         if isinstance(msg, captp_types.OpAbort):
@@ -197,33 +206,56 @@ class CapTPSession:
         assert isinstance(fetched_object, captp_types.DescImportObject)
         return fetched_object.to_desc_export()
 
-    def expect_message_type(self, message_type, timeout=60):
+    def expect_message_type(self, message_type, timeout=60, from_queue=True):
         """ Reads messages until one of the given type is received """
+        # Start by looking in the queue
+        if from_queue:
+            for msg in self._messages:
+                if isinstance(message, message_type):
+                    self._messags.remove(msg)
+                    return msg
+
         while timeout >= 0:
             start_time = time.time()
-            message = self.receive_message(timeout=timeout)
+            message = self.receive_message(timeout=timeout, from_queue=False)
             end_time = time.time()
             timeout -= end_time - start_time
 
             if isinstance(message, message_type):
                 return message
+            else:
+                self._messages.append(message)
 
     def expect_message_to(self, recipients, timeout=60):
         """ Reads messages until one is sent to the given recipient """
         if isinstance(recipients, (captp_types.DescAnswer, captp_types.DescExport)):
             recipients = [recipients]
 
+        deliver_types = (captp_types.OpDeliver, captp_types.OpDeliverOnly)
+        # Start by checking in the queue
+        for message in self._messages:
+            if not isinstance(message, deliver_types):
+                continue
+            if message.to in recipients:
+                self._messages.remove(message)
+                return message
+
+        # Look for a new message
         while timeout >= 0:
             start_time = time.time()
-            message = self.expect_message_type((captp_types.OpDeliver, captp_types.OpDeliverOnly), timeout=timeout)
+            message = self.expect_message_type(
+                deliver_types,
+                timeout=timeout,
+                from_queue=False
+            )
             end_time = time.time()
             timeout -= end_time - start_time
 
             # The `recipient` can be a tuple of matches, or a single match
             # the recipient can also be a DescExport or DescAnswer
-            for recipient in recipients:
-                if message.to == recipient:
-                    return message
+            if message.to in recipients:
+                return message
+            self._messages.append(message)
 
     def expect_promise_resolution(self, resolve_me_desc: captp_types.DescExport, timeout=60):
         """ Reads until a promise resolves to a non-promise value """

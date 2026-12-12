@@ -42,6 +42,9 @@ class OCapNPeer(OCapNURI):
     def __hash__(self):
         return hash((self.transport, self.designator))
 
+    def __str__(self):
+        return self.to_uri()
+
     @property
     def netloc(self):
         return ".".join([self.designator, str(self.transport)])

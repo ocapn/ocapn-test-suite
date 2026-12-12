@@ -106,13 +106,15 @@ class OpStartSessionTest(CapTPTestCase):
         other_session = self.netlayer.create_new_netlayer()
         sturdyref = ocapn_uris.OCapNSturdyref(other_session.location, b"my-object")
 
+        # This MUST be above both the .accept and the message to the sturdyref
+        # enlivener. This is because for meta-netlayers it's important a
+        # connection has been established with the transport netlayer first.
+        outbound, is_new = other_session.connect(self.ocapn_peer)
+        assert is_new
+
         # Send the message getting the other session to enliven it.
         msg = OpDeliverOnly(sturdyref_enlivener_refr, [sturdyref.to_syrup_record()])
         self.remote.send_message(msg)
-
-        # This must be above .accept so we don't do session re-use.
-        outbound, is_new = other_session.connect(self.ocapn_peer)
-        assert is_new
 
         # Wait for our inbound connection
         inbound = other_session.accept(self.ocapn_peer)
@@ -164,13 +166,15 @@ class OpStartSessionTest(CapTPTestCase):
         other_session = self.netlayer.create_new_netlayer()
         sturdyref = ocapn_uris.OCapNSturdyref(other_session.location, b"my-object")
 
+        # This MUST be above both the .accept and the message to the sturdyref
+        # enlivener. This is because for meta-netlayers it's important a
+        # connection has been established with the transport netlayer first.
+        outbound, is_new = other_session.connect(self.ocapn_peer)
+        assert is_new
+
         # Send the message getting the other session to enliven it.
         msg = OpDeliverOnly(sturdyref_enlivener_refr, [sturdyref.to_syrup_record()])
         self.remote.send_message(msg)
-
-        # Must be above .accept to avoid re-use
-        outbound, is_new = other_session.connect(self.ocapn_peer)
-        assert is_new
 
         # Wait for our inbound connection
         inbound = other_session.accept(self.ocapn_peer)
