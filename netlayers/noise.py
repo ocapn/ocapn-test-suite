@@ -14,11 +14,10 @@
 
 import base64
 import io
+import random
 
 from contrib import syrup
 from netlayers.base import Netlayer
-from netlayers.onion import OnionNetlayer
-from netlayers.testing_only_tcp import TestingOnlyTCPNetlayer
 from utils.ocapn_uris import OCapNPeer, OCapNSturdyref
 from utils.captp import CapTPSession
 from utils.byte_aligned_varint import ByteAlignedVarint

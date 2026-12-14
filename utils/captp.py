@@ -286,3 +286,15 @@ class CapTPSession:
                 continue
 
             return message
+
+    def listen_for_answer(self, promise: captp_types.DescImportPromise):
+        """ Listens for a settled answer for a given promise """
+        resolver = self.next_import_object
+        listen_op = captp_types.OpListen(
+            to=promise.to_desc_export(),
+            resolve_me_desc=resolver,
+            listen_mode=captp_types.ListenMode.SHORTENING_OR_SETTLING
+        )
+        self.send_message(listen_op)
+        response = self.expect_promise_resolution(resolver.to_desc_export())
+        return response.args[1]

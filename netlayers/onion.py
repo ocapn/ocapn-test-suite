@@ -150,7 +150,7 @@ class OnionNetlayer(Netlayer):
     def create_new_netlayer(self):
         return OnionNetlayer()
 
-    def connect(self, ocapn_peer: OCapNPeer) -> CapTPSession:
+    def connect(self, ocapn_peer: OCapNPeer) -> list[CapTPSession, bool]:
         """ Connect to the remote peer """
         if ocapn_peer in self.sessions:
             session = self.sessions[ocapn_peer]

@@ -129,7 +129,7 @@ class Netlayer(ABC):
         pass
 
     @abstractmethod
-    def connect(self, ocapn_peer: OCapNPeer) -> CapTPSession:
+    def connect(self, ocapn_peer: OCapNPeer) -> list[CapTPSession, bool]:
         """ Connect to a remote peer returning a connection """
         pass
 

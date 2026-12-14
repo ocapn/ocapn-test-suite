@@ -17,14 +17,16 @@ import sys
 from urllib.parse import urlparse
 
 from contrib.syrup import Symbol
-from utils.ocapn_uris import OCapNPeer
+from utils.ocapn_uris import OCapNPeer, OCapNSturdyref
 from utils.test_suite import CapTPTestRunner
 from netlayers.onion import OnionNetlayer
 from netlayers.testing_only_tcp import TestingOnlyTCPNetlayer
 from netlayers.noise import NoiseNetlayer
+from netlayers.relay import RelayNetlayer, UnderlayNetlayer
 
 
-def setup_netlayer(ocapn_peer, captp_version, crypto_version):
+def setup_netlayer(ocapn_peer, captp_version, crypto_version,
+                   relay_account_provider=None):
     """ Setup the netlayer for the provided OCapN peer """
     if ocapn_peer.transport == Symbol("onion"):
         return OnionNetlayer(
@@ -40,7 +42,7 @@ def setup_netlayer(ocapn_peer, captp_version, crypto_version):
                 captp_version=captp_version,
                 crypto_version=crypto_version
             )
-    elif ocapn_peer.transport == Symbol('noise'):
+    elif ocapn_peer.transport == Symbol("noise"):
         return NoiseNetlayer(
             setup_netlayer(
                 NoiseNetlayer.derive_transport_peer(ocapn_peer),
@@ -49,6 +51,18 @@ def setup_netlayer(ocapn_peer, captp_version, crypto_version):
             ),
             captp_version,
             crypto_version
+        )
+    elif ocapn_peer.transport == Symbol("relay"):
+        assert relay_account_provider is not None, "Relay account provider is required"
+        return RelayNetlayer(
+            setup_netlayer(
+                relay_account_provider.peer,
+                captp_version=captp_version,
+                crypto_version=crypto_version
+            ),
+            captp_version=captp_version,
+            crypto_version=crypto_version,
+            account_provider=relay_account_provider
         )
     else:
         raise ValueError(f"Unsupported transport layer: {ocapn_peer.transport}")
@@ -90,16 +104,27 @@ if __name__ == "__main__":
         default=0,
         type=int
     )
+    parser.add_argument(
+        "--relay-account-provider",
+        help="URI sturdyref of the relay account provider",
+        default=None
+    )
     args = parser.parse_args()
+
+    relay_account_provider = None
+    if args.relay_account_provider:
+        relay_account_provider = OCapNSturdyref.from_uri(
+            args.relay_account_provider
+        )
 
     # Parse and validate the address
     ocapn_peer_uri = OCapNPeer.from_uri(args.locator)
-
     try:
         netlayer = setup_netlayer(
             ocapn_peer_uri,
             args.captp_version,
-            args.crypto_version
+            args.crypto_version,
+            relay_account_provider=relay_account_provider
         )
     except ImportError as e:
         print(f"Unable to setup netlayer: {e}")

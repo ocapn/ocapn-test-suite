@@ -21,6 +21,23 @@ from utils.ocapn_uris import OCapNPeer, OCapNSturdyref
 
 from cryptography.hazmat.primitives import serialization
 
+# Our syrup encoder is recursive, but in python here be dragons.
+def value_to_syrup_encodable(value):
+    """ Converts value into values encodable by syrup """
+    if isinstance(value, syrup.SyrupEncodable):
+        return value.to_syrup_record()
+    elif isinstance(value, list):
+        return [value_to_syrup_encodable(elem) for elem in value]
+    elif isinstance(value, dict):
+        new_dict = {}
+        for key, value in value.items():
+            new_key = value_to_syrup_encodable(key)
+            new_dict[new_key] = value_to_syrup_encodable(value)
+        return new_dict
+    else:
+        return value
+
+
 class ListenMode(Enum):
     SHORTENING_ONLY = 1
     SETTLING_ONLY = 2
@@ -58,18 +75,13 @@ class CapTPPublicKey:
         return self.public_key.public_bytes(*args, **kwargs)
 
 
-class CapTPType(ABC):
+class CapTPType(syrup.SyrupEncodable):
     """ Base class for all CapTP types """
 
     @classmethod
     @abstractmethod
     def from_syrup_record(cls, record: syrup.Record):
         """ Converts from a syrup record """
-        pass
-
-    @abstractmethod
-    def to_syrup_record(self) -> syrup.Record:
-        """ Converts to a syrup record """
         pass
 
     def to_syrup(self) -> bytes:
@@ -421,12 +433,7 @@ class OpDeliverOnly(CapTPType):
 
     def to_syrup_record(self) -> syrup.Record:
         # TODO: Should we convert args to syrup records, if needed.
-        encoded_args = []
-        for arg in self.args:
-            if isinstance(arg, CapTPType):
-                encoded_args.append(arg.to_syrup_record())
-            else:
-                encoded_args.append(arg)
+        encoded_args = [value_to_syrup_encodable(arg) for arg in self.args]
 
         return syrup.Record(
             syrup.Symbol("op:deliver-only"),
@@ -478,19 +485,14 @@ class OpDeliver(CapTPType):
         return cls(to, args, answer_position, resolve_me_desc, listen_mode)
 
     def to_syrup_record(self) -> syrup.Record:
-        encoded_args = []
-        for arg in self.args:
-            if isinstance(arg, CapTPType):
-                encoded_args.append(arg.to_syrup_record())
-            else:
-                encoded_args.append(arg)
+        encoded_args = [value_to_syrup_encodable(arg) for arg in self.args]
 
         return syrup.Record(
             syrup.Symbol("op:deliver"),
             [
                 self.to.to_syrup_record(),
                 encoded_args,
-                self.answer_position,
+                self.answer_position if self.answer_position is not None else False,
                 self.resolve_me_desc.to_syrup_record(),
                 self.listen_mode.value
             ]

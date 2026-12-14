@@ -11,8 +11,11 @@ import io
 import struct
 import string
 
+from abc import ABC, abstractmethod
+
 __all__ = [
     "SyrupDecodeError", "SyrupEncodeError", "SyrupSingleFloatsNotSupported",
+    "SyrupEncodable"
     "Record", "Symbol",
     "syrup_encode", "syrup_read", "syrup_decode"
 ]
@@ -43,6 +46,13 @@ class Record:
             other.label == self.label and \
             other.args == self.args
 
+
+class SyrupEncodable(ABC):
+
+    @abstractmethod
+    def to_syrup_record(self) -> Record:
+        """ Convert to a syrup record """
+        pass
 
 class Symbol:
     def __init__(self, name):

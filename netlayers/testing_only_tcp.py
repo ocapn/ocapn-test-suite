@@ -70,7 +70,7 @@ class TestingOnlyTCPNetlayer(Netlayer):
             listen_queue_size=self.listen_queue_size
         )
 
-    def connect(self, ocapn_peer: OCapNPeer) -> CapTPSession:
+    def connect(self, ocapn_peer: OCapNPeer) -> list[CapTPSession, bool]:
         """ Connect to the remote peer """
         if ocapn_peer in self.sessions:
             session = self.sessions[ocapn_peer]

@@ -15,14 +15,11 @@
 import base64
 import urllib.parse
 
-from contrib.syrup import Symbol, Record, syrup_encode
+from contrib.syrup import Symbol, Record, syrup_encode, SyrupEncodable
 
 BASE64_URL_ALTCHARS = b"-_"
 
-class OCapNURI:
-
-    def to_syrup_record(self):
-        pass
+class OCapNURI(SyrupEncodable):
 
     def to_syrup(self):
         return syrup_encode(self.to_syrup_record())
@@ -44,6 +41,9 @@ class OCapNPeer(OCapNURI):
 
     def __str__(self):
         return self.to_uri()
+
+    def __repr__(self):
+        return "<ocapn-peer %s>" % str(self)
 
     @property
     def netloc(self):
@@ -91,6 +91,12 @@ class OCapNSturdyref(OCapNURI):
 
     def __eq__(self, other):
         return isinstance(other, OCapNSturdyref) and self.to_syrup() == other.to_syrup()
+
+    def __str__(self):
+        return self.to_uri()
+
+    def __repr__(self):
+        return "<ocapn-sturdyref %s>" % str(self)
 
     @classmethod
     def from_uri(cls, uri: str):

@@ -12,6 +12,18 @@ This repository contains a test suite for CapTP, OCapN netlayers & OCapN URIs, a
 - Tor
 - python-stem (https://stem.torproject.org/)
 
+### Noise & Relay netlayer
+
+- python-noiseprotocol
+
+This requires passing an extra flag to the test runner. The flag is
+`--relay-account-provider` and should be the URI sturdy reference representation
+of an object which can provide relay accounts to the test suite. The object
+should take no arguments and return a list matching:
+```
+[<ocapn-sturdyref: relay-endpoint> <ocapn-sturdyref: relay-controller>]
+```
+
 ### TCP __TESTING__ netlayer
 
 IT IS HIGHLY INSECURE, DO NOT USE IN PRODUCTION.
