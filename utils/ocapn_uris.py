@@ -12,9 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import base64
 import urllib.parse
 
+import utils.base64 as base64
 from contrib.syrup import Symbol, Record, syrup_encode, SyrupEncodable
 
 BASE64_URL_ALTCHARS = b"-_"
@@ -101,18 +101,14 @@ class OCapNSturdyref(OCapNURI):
     @classmethod
     def from_uri(cls, uri: str):
         """ Converts from the URI format <ocapn-peer>/s/<swiss-num> """
-        # TODO: It'd be good to re-use the parsing for OCapNPeer
         parsed = urllib.parse.urlparse(uri)
         assert parsed.path.startswith("/s/")
         peer = OCapNPeer.from_parsed_uri(parsed)
         encoded_swiss_num = parsed.path[3:].encode("ascii")
-        # In python 3.15 padding was added, the version is new too to depend on
-        # for now, but TODO: use padding=False in the future.
-        padding_length = len(encoded_swiss_num) % 4
-        encoded_swiss_num += b"="*padding_length
         swiss_num = base64.b64decode(
             encoded_swiss_num,
-            altchars=BASE64_URL_ALTCHARS
+            altchars=BASE64_URL_ALTCHARS,
+            padded=False
         )
         return cls(peer, swiss_num)
 
@@ -130,11 +126,11 @@ class OCapNSturdyref(OCapNURI):
         )
 
     def to_uri(self):
-        # TODO: When we can rely on python 3.15 use padded=False
         encoded_swiss_num = base64.b64encode(
             self.swiss_num,
-            altchars=BASE64_URL_ALTCHARS
-        ).decode("ascii").rstrip("=")
+            altchars=BASE64_URL_ALTCHARS,
+            padded=False
+        ).decode("ascii")
 
         return urllib.parse.urlunparse(
             # (scheme, netloc, path, params, query, fragment)

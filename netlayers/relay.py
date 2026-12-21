@@ -12,8 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import base64
-
+import utils.base64 as base64
 from contrib import syrup
 from netlayers.base import Netlayer
 from netlayers.noise import NoiseNetlayer
@@ -117,7 +116,7 @@ class UnderlayNetlayer(Netlayer):
         ])
         return OCapNPeer(
             syrup.Symbol("underlay"),
-            base64.b32encode(designator).decode("ascii").lower().rstrip("="),
+            base64.b32encode(designator, padded=False).decode("ascii").lower(),
             endpoint.peer.hints
         )
 

@@ -12,10 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import base64
 import io
 import random
 
+import utils.base64 as base64
 from contrib import syrup
 from netlayers.base import Netlayer
 from utils.ocapn_uris import OCapNPeer, OCapNSturdyref
@@ -64,7 +64,7 @@ class NoiseCapTPConnection:
         self.transport.send_message(
             OpDeliverOnly(
                 self.remote_outbox_refr,
-                [ciphertext]
+                [syrup.Symbol("deliver"), ciphertext]
             )
         )
 
@@ -73,13 +73,19 @@ class NoiseCapTPConnection:
             self.local_outbox_refrs,
             timeout=timeout
         )
-        # TODO: Support chunking.
-        plaintext = self.noise.decrypt(msg.args[0])
-        plaintext_stream = io.BytesIO(plaintext)
-        size = ByteAlignedVarint.from_stream(plaintext_stream)
-        plaintext = plaintext_stream.read(int(size))
-        message = syrup.syrup_decode(plaintext)
-        return decode_captp_message(message)
+        assert isinstance(msg, OpDeliverOnly)
+        if msg.args[0] == syrup.Symbol("abort"):
+            raise Exception("Session aborted")
+        elif msg.args[0] == syrup.Symbol("deliver"):
+            # TODO: Support chunking.
+            plaintext = self.noise.decrypt(msg.args[1])
+            plaintext_stream = io.BytesIO(plaintext)
+            size = ByteAlignedVarint.from_stream(plaintext_stream)
+            plaintext = plaintext_stream.read(int(size))
+            message = syrup.syrup_decode(plaintext)
+            return decode_captp_message(message)
+        else:
+            raise Exception("Unknown deliver message", msg)
 
 
 class NoiseNetlayer(Netlayer):
@@ -142,8 +148,10 @@ class NoiseNetlayer(Netlayer):
     def location(self):
         return OCapNPeer(
             self.transport_name,
-            # TODO: When we can depend on python3.15 use padded=False
-            base64.b32encode(self.static_public_bytes).decode("ascii").rstrip("=").lower(),
+            base64.b32encode(
+                self.static_public_bytes,
+                padded=False
+            ).decode("ascii").lower(),
             {
                 "connector": OCapNSturdyref(
                     self.transport_netlayer.location,
@@ -173,9 +181,10 @@ class NoiseNetlayer(Netlayer):
             transport_session.setup_session(self.captp_version, self.crypto_version)
 
         # Extract noise key from designator
-        # TODO: Remove manual padding when we can rely on python 3.15
-        designator = ocapn_peer.designator + "="*(len(ocapn_peer.designator) % 8)
-        remote_static_key = base64.b32decode(designator.upper())
+        remote_static_key = base64.b32decode(
+            ocapn_peer.designator.upper(),
+            padded=False
+        )
 
         # Setup noise
         noise = NoiseConnection.from_name(self.PROTOCOL_NAME)
@@ -212,7 +221,7 @@ class NoiseNetlayer(Netlayer):
             # It's time to go through the noise handshake, we're going
             # first since we're the initiator.
             noise_message = noise.write_message()
-            our_msg = OpDeliverOnly(remote_outbox, [noise_message])
+            our_msg = OpDeliverOnly(remote_outbox, [syrup.Symbol("deliver"), noise_message])
             transport_session.send_message(our_msg)
 
             if noise.handshake_finished:
@@ -222,8 +231,9 @@ class NoiseNetlayer(Netlayer):
             their_message = transport_session.expect_message_to(
                 our_outbox.to_desc_export()
             )
-            assert len(their_message.args) == 1
-            noise.read_message(their_message.args[0])
+            assert len(their_message.args) == 2
+            assert their_message.args[0] == syrup.Symbol("deliver")
+            noise.read_message(their_message.args[1])
 
         # We're done with the handshake and the session has been established!
         connection = NoiseCapTPConnection(
@@ -235,7 +245,7 @@ class NoiseNetlayer(Netlayer):
         session = CapTPSession(connection, self.location, True)
         self.sessions[ocapn_peer] = session
         return session, True
-    
+
     def accept(self, ocapn_peer: OCapNPeer, timeout=120) -> CapTPSession:
         noise_connector_sref = OCapNSturdyref.from_uri(ocapn_peer.hints["connector"])
         transport_session = self.transport_netlayer.retrieve_session(
@@ -305,14 +315,16 @@ class NoiseNetlayer(Netlayer):
         noise.start_handshake()
         while not noise.handshake_finished:
             their_message = transport_session.expect_message_to(local_outbox_refrs)
-            assert len(their_message.args) == 1
-            noise.read_message(their_message.args[0])
+            noise.read_message(their_message.args[1])
 
             if noise.handshake_finished:
                 break
 
             noise_message = noise.write_message()
-            our_msg = OpDeliverOnly(remote_outbox.to_desc_export(), [noise_message])
+            our_msg = OpDeliverOnly(
+                remote_outbox.to_desc_export(),
+                [syrup.Symbol("deliver"), noise_message]
+            )
             transport_session.send_message(our_msg)
 
         connection = NoiseCapTPConnection(
