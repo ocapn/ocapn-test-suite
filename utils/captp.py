@@ -34,15 +34,12 @@ class CapTPSession:
         # Next import position is 1 as the bootstrap object is at 0
         self._next_import_position = 1
         self._next_answer_position = 0
-        self._next_handoff_count = 0
         self._active = True
 
         # This is a hopper for messages which don't get handled
         # when requesting a new message, one of these will be taken
         # if available.
         self._messages = []
-
-        self.remote_seen_handoff_counts = set()
 
     @property
     def bootstrap_object(self):
@@ -112,23 +109,6 @@ class CapTPSession:
         if isinstance(msg, captp_types.OpAbort):
             self._active = False
 
-        # Find out if the message is a deliver which may contain a handoff receive
-        # If it is, we should keep track of the handoff counts we've seen so far.
-        if not isinstance(msg, captp_types.OpDeliver):
-            return msg
-
-        for arg in msg.args:
-            if not isinstance(arg, captp_types.DescSigEnvelope):
-                continue
-            if not isinstance(arg.object, captp_types.DescHandoffReceive):
-                continue
-
-            # Found one.
-            handoff_receive = arg.object
-            if handoff_receive.handoff_count in self.remote_seen_handoff_counts:
-                raise Exception("Received a handoff count we've already seen")
-            self.remote_seen_handoff_counts.add(handoff_receive.handoff_count)
-
         return msg
 
     @property
@@ -179,13 +159,6 @@ class CapTPSession:
         position = self._next_answer_position
         self._next_answer_position += 1
         return captp_types.DescAnswer(position)
-
-    @property
-    def next_handoff_count(self) -> int:
-        """ Returns the next handoff count """
-        count = self._next_handoff_count
-        self._next_handoff_count += 1
-        return count
 
     def fetch_object(self, swiss_num, pipeline=False):
         """ Fetches an object from the remote bootstrap object """

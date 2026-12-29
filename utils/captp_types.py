@@ -283,25 +283,22 @@ class DescHandoffReceive(CapTPType):
     """
     <desc:handoff-receive receiving-session
                           receiving-side
-                          handoff-count
                           signed-give>
     """
     def __init__(self, receiving_session: bytes, receiving_side: bytes,
-                 handoff_count: int, signed_give: DescSigEnvelope):
+                 signed_give: DescSigEnvelope):
         self.receiving_session = receiving_session
-        # TODO: This needs fixing in the CapTP spec (important!)
         self.receiving_side = receiving_side
-        self.handoff_count = handoff_count
         self.signed_give = signed_give
 
     @classmethod
     def from_syrup_record(cls, record: syrup.Record):
         assert record.label == syrup.Symbol("desc:handoff-receive")
-        assert len(record.args) == 4
+        assert len(record.args) == 3
 
-        signed_give = DescSigEnvelope.from_syrup_record(record.args[3])
+        signed_give = DescSigEnvelope.from_syrup_record(record.args[2])
 
-        return cls(record.args[0], record.args[1], record.args[2], signed_give)
+        return cls(record.args[0], record.args[1], signed_give)
 
     def to_syrup_record(self) -> syrup.Record:
         return syrup.Record(
@@ -309,7 +306,6 @@ class DescHandoffReceive(CapTPType):
             [
                 self.receiving_session,
                 self.receiving_side,
-                self.handoff_count,
                 self.signed_give.to_syrup_record()
             ]
         )

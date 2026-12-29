@@ -203,11 +203,10 @@ class HandoffRemoteAsExporter(HandoffTestCase):
 
         return signed_handoff_give
 
-    def make_valid_handoff_receive(self, signed_handoff_give, handoff_count=0):
+    def make_valid_handoff_receive(self, signed_handoff_give):
         handoff_receive = captp_types.DescHandoffReceive(
             self.r2e_session.id,
             self.r2e_session.our_side_id,
-            handoff_count,
             signed_handoff_give
         )
         return captp_types.DescSigEnvelope(
@@ -245,7 +244,7 @@ class HandoffRemoteAsExporter(HandoffTestCase):
         self.assertIsInstance(resolved_handoff.args[1], captp_types.DescImportObject)
 
     def test_valid_handoff_wait_deposit_gift(self):
-        """ Valid handoff receive, sending deposite gift later """
+        """ Valid handoff receive, sending deposit gift later """
         signed_handoff_give = self.make_valid_handoff()
         handoff_give = signed_handoff_give.object
 
@@ -268,7 +267,10 @@ class HandoffRemoteAsExporter(HandoffTestCase):
         self.g2e_session.send_message(deposit_gift_msg)
 
         # Wait for a promise to the gifted object
-        initial_response = self.r2e_session.expect_message_to(withdraw_gift_msg.exported_resolve_me_desc)
+        initial_response = self.r2e_session.expect_message_to(
+            withdraw_gift_msg.exported_resolve_me_desc,
+            timeout=10
+        )
         self.assertEqual(initial_response.args[0], Symbol("fulfill"))
 
         # Clients may return a promise, or the actual object
@@ -280,7 +282,9 @@ class HandoffRemoteAsExporter(HandoffTestCase):
                 listen_mode=captp_types.ListenMode.SHORTENING_OR_SETTLING
             )
             self.r2e_session.send_message(listen_on_vow_msg)
-            second_response = self.r2e_session.expect_promise_resolution(listen_on_vow_msg.exported_resolve_me_desc)
+            second_response = self.r2e_session.expect_promise_resolution(
+                listen_on_vow_msg.exported_resolve_me_desc
+            )
             self.assertEqual(second_response.args[0], Symbol("fulfill"))
             resolved_handoff = second_response.args[1]
         else:
@@ -288,8 +292,8 @@ class HandoffRemoteAsExporter(HandoffTestCase):
 
         self.assertIsInstance(resolved_handoff, captp_types.DescImportObject)
 
-    def test_handoff_receive_invalid_handoff_count(self):
-        """ Reject handoff-receive with invalid (already used) handoff count """
+    def test_handoff_withdraw_twice(self):
+        """ Handoff cannot be used twice to withdraw the same gift """
         signed_handoff_give = self.make_valid_handoff()
         handoff_give = signed_handoff_give.object
 
@@ -312,18 +316,25 @@ class HandoffRemoteAsExporter(HandoffTestCase):
         self.r2e_session.send_message(withdraw_gift_msg)
 
         # Check that the handoff was successful (so far, so normal)
-        resolved_handoff = self.r2e_session.expect_promise_resolution(withdraw_gift_msg.exported_resolve_me_desc)
+        resolved_handoff = self.r2e_session.expect_promise_resolution(
+            withdraw_gift_msg.exported_resolve_me_desc
+        )
         self.assertEqual(resolved_handoff.args[0], Symbol("fulfill"))
         self.assertIsInstance(resolved_handoff.args[1], captp_types.DescImportObject)
 
-        # Now lets try and withdraw the gift again, with the same handoff count, this MUST fail
-        # we need to deposit the gift again, so we can withdraw it again
+        # Now lets try and withdraw the gift again. This MUST fail we need to
+        # deposit the gift again, so we can withdraw it again.
         withdraw_gift_msg.resolve_me_desc = self.r2e_session.next_import_object
-        self.g2e_session.send_message(deposit_gift_msg)
         self.r2e_session.send_message(withdraw_gift_msg)
 
-        failed_handoff = self.r2e_session.expect_promise_resolution(withdraw_gift_msg.exported_resolve_me_desc)
-        self.assertEqual(failed_handoff.args[0], Symbol("break"))
+        # This is *expected* to timeout, so give it enough time that if it were
+        # to retrieve the gift again, we'll catch that, but not so long we take
+        # ages in the succeess case.
+        with self.assertRaises(TimeoutError):
+            self.r2e_session.expect_promise_resolution(
+                withdraw_gift_msg.exported_resolve_me_desc,
+                timeout=5
+            )
 
     def test_handoff_receive_invalid_signature(self):
         """ Reject handoff-receive with invalid signature """
